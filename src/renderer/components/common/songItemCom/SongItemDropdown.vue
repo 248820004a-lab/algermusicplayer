@@ -1,6 +1,5 @@
 <template>
   <n-dropdown
-    v-if="isElectron"
     :show="show"
     :x="x"
     :y="y"
@@ -21,7 +20,7 @@ import { useI18n } from 'vue-i18n';
 
 import { useUserStore } from '@/store';
 import type { SongResult } from '@/types/music';
-import { getImgUrl, isElectron } from '@/utils';
+import { getImgUrl } from '@/utils';
 
 const { message } = createDiscreteApi(['message']);
 
