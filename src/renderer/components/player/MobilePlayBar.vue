@@ -46,6 +46,13 @@
         <div class="mini-control-btn play" @click="playMusicEvent">
           <i class="iconfont icon" :class="play ? 'icon-stop' : 'icon-play'"></i>
         </div>
+        <div
+          class="mini-control-btn mini-download-btn"
+          :class="{ 'is-loading': isDownloading }"
+          @click.stop="handleDownload"
+        >
+          <i class="iconfont ri-download-line"></i>
+        </div>
         <i class="iconfont icon-list mini-list-icon" @click="openPlayListDrawer"></i>
       </div>
     </div>
@@ -66,6 +73,7 @@ import { inject, onMounted, ref, watch } from 'vue';
 
 import MusicFullWrapper from '@/components/lyric/MusicFullWrapper.vue';
 import { artistList, playMusic, textColors } from '@/hooks/MusicHook';
+import { useDownload } from '@/hooks/useDownload';
 import { usePlaybackControl } from '@/hooks/usePlaybackControl';
 import { usePlayerStore } from '@/store/modules/player';
 import { useSettingsStore } from '@/store/modules/settings';
@@ -78,6 +86,13 @@ const settingsStore = useSettingsStore();
 
 // 播放控制
 const { isPlaying: play, playMusicEvent, handleNext, handlePrev } = usePlaybackControl();
+
+// 下载当前歌曲（网页端走浏览器保存，桌面端走下载队列）
+const { downloadMusic, isDownloading } = useDownload();
+const handleDownload = () => {
+  if (!playMusic.value?.id || isDownloading.value) return;
+  downloadMusic(playMusic.value);
+};
 
 // 背景颜色
 const background = ref('#000');
@@ -287,6 +302,22 @@ watch(
 
           .iconfont {
             @apply text-xl text-green-500 transition hover:text-green-600;
+          }
+        }
+
+        &.mini-download-btn {
+          @apply w-8 h-8 mr-1;
+
+          .iconfont {
+            @apply text-xl transition;
+          }
+
+          &:active {
+            @apply text-green-500;
+          }
+
+          &.is-loading {
+            @apply opacity-50 pointer-events-none;
           }
         }
       }
