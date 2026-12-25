@@ -17,6 +17,8 @@ export default {
       'プレイリストに追加するには Cookie または QR コードでログインしてください（UID ログインでは利用できません）',
     downloadFailed: 'ダウンロードに失敗しました',
     downloadQueued: 'ダウンロードキューに追加しました',
+    webDownloadSuccess: 'ダウンロードが完了しました',
+    webDownloadOpened: '新しいタブで音声を開きました。ページ内で保存してください',
     addedToNextPlay: '次の再生に追加しました',
     getUrlFailed:
       '音楽ダウンロードアドレスの取得に失敗しました。ログインしているか確認してください',
