@@ -20,6 +20,9 @@
       <div class="header-btn" @click="openSearch">
         <i class="ri-search-line"></i>
       </div>
+      <div class="header-btn" @click="onRefresh">
+        <i class="ri-refresh-line"></i>
+      </div>
       <div class="header-btn" @click="openSettings">
         <i class="ri-settings-3-line"></i>
       </div>
@@ -31,6 +34,8 @@
 import { computed, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+
+import { hardRefresh } from '@/utils/hardRefresh';
 
 const route = useRoute();
 const router = useRouter();
@@ -61,6 +66,11 @@ const openSearch = () => {
 
 const openSettings = () => {
   router.push('/set');
+};
+
+// 刷新页面：清掉过期歌曲直链与地址缓存后重载
+const onRefresh = () => {
+  void hardRefresh();
 };
 </script>
 
