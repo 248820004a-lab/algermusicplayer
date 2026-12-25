@@ -25,6 +25,6 @@ export default {
   checkUpdates: '업데이트 확인…',
   projectWebsite: '프로젝트 홈페이지',
   feedback: '문제 보고',
-  about: 'Alger Music Player 정보',
+  about: 'Lixiaonai Music Player 정보',
   actionFailed: '메뉴 작업에 실패했습니다. 다시 시도해 주세요.'
 };
