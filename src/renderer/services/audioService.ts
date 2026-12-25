@@ -2,6 +2,13 @@ import type { AudioOutputDevice } from '@/types/audio';
 import type { SongResult } from '@/types/music';
 import { getImgUrl, isElectron, normalizeMediaUrl } from '@/utils';
 
+// 20ms 静音 WAV：用于在首次用户手势内“解锁”音频元素。
+// iOS Safari / 微信内置浏览器要求 audio.play() 由用户手势触发；本应用需要先异步请求
+// 播放地址再播放，手势已过期会被拒绝（NotAllowedError）。手势内先用同一元素播一段静音，
+// 解锁后即可在异步回调里正常 play()。
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+
 class AudioService {
   private audio: HTMLAudioElement;
   private currentTrack: SongResult | null = null;
@@ -15,6 +22,10 @@ class AudioService {
   private volume = 1;
   private currentSinkId: string = 'default';
   private _isLoading = false;
+
+  // 移动端手势解锁状态：unlocked = 已成功在用户手势内播放过；unlocking = 正在播静音解锁
+  private unlocked = false;
+  private unlocking = false;
 
   private operationLock = false;
   private operationLockTimer: ReturnType<typeof setTimeout> | null = null;
@@ -66,6 +77,17 @@ class AudioService {
 
     this.forceResetOperationLock();
     window.addEventListener('beforeunload', () => this.forceResetOperationLock());
+
+    // 移动端浏览器（iOS Safari / 微信内置浏览器等）要求 audio.play() 必须在用户手势内触发，
+    // 而本应用要先异步请求播放地址再播放，手势会失效（NotAllowedError）。
+    // 因此在每次触摸/点击时尝试用静音 WAV 解锁共享的 audio 元素（桌面端不注册）。
+    const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    if (!isElectron && isTouchDevice) {
+      const unlock = () => this.unlock();
+      window.addEventListener('touchstart', unlock, { capture: true, passive: true });
+      window.addEventListener('touchend', unlock, { capture: true, passive: true });
+      window.addEventListener('click', unlock, { capture: true, passive: true });
+    }
   }
 
   // ==================== Native DOM Event Binding ====================
@@ -78,6 +100,8 @@ class AudioService {
     });
 
     this.audio.addEventListener('pause', () => {
+      // 没有歌曲在播时（如移动端解锁用的静音播放结束）不向应用广播暂停
+      if (!this.currentTrack) return;
       if (!this.audio.paused) return;
       this.updateMediaSessionState(false);
       this.emit('pause');
@@ -495,8 +519,12 @@ class AudioService {
             await this.context.resume();
           }
           if (settled) return;
-          if (isPlay) await this.audio.play();
-          else this.audio.pause();
+          if (isPlay) {
+            await this.audio.play();
+            this.unlocked = true;
+          } else {
+            this.audio.pause();
+          }
           if (settled) return;
 
           settled = true;
@@ -574,9 +602,57 @@ class AudioService {
     });
   }
 
+  /**
+   * 移动端手势解锁（需在 touchstart / touchend / click 回调里同步调用）。
+   * 用静音 WAV 让共享 audio 元素在用户手势内完成一次播放，之后的异步 play() 才被允许；
+   * 桌面端调用无副作用（第一次即解锁，之后直接 return）。
+   */
+  public unlock(): void {
+    if (this.unlocked || this.unlocking || this.currentTrack) return;
+    this.unlocking = true;
+    // 手势内已同步调用 play()，视为解锁成功（WebKit 会记住这次用户手势）；
+    // 若异步被 NotAllowedError 拒绝，再恢复为未解锁以便下次手势重试。
+    this.unlocked = true;
+    const audio = this.audio;
+    const prevVolume = audio.volume;
+    const cleanup = () => {
+      const isSilentSrc = (audio.src || '').startsWith('data:audio/');
+      if (isSilentSrc && !this.currentTrack) {
+        try {
+          audio.pause();
+          audio.removeAttribute('src');
+          audio.load();
+        } catch {
+          /* ignore */
+        }
+      }
+      audio.volume = prevVolume;
+      this.unlocking = false;
+    };
+    try {
+      audio.volume = 0;
+      audio.src = SILENT_WAV_DATA_URI;
+      const p = audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(
+          () => cleanup(),
+          (err) => {
+            if (err && err.name === 'NotAllowedError') this.unlocked = false;
+            cleanup();
+          }
+        );
+      } else {
+        cleanup();
+      }
+    } catch {
+      audio.volume = prevVolume;
+      this.unlocking = false;
+      this.unlocked = false;
+    }
+  }
+
   public pause() {
-    this.pendingLoadCleanup?.();
-    this.forceResetOperationLock();
+    this.pendingLoadCleanup?.();    this.forceResetOperationLock();
     this._isLoading = false;
     try {
       this.audio.pause();
@@ -593,12 +669,15 @@ class AudioService {
       this.pendingLoadCleanup = null;
     }
     this._isLoading = false;
-    try {
-      this.audio.pause();
-      this.audio.removeAttribute('src');
-      this.audio.load(); // Reset the element
-    } catch (error) {
-      console.error('停止音频失败:', error);
+    // 移动端手势解锁的静音播放进行中时不要打断它，否则解锁会被中断（iOS 上会失效）
+    if (!this.unlocking) {
+      try {
+        this.audio.pause();
+        this.audio.removeAttribute('src');
+        this.audio.load(); // Reset the element
+      } catch (error) {
+        console.error('停止音频失败:', error);
+      }
     }
     this.currentTrack = null;
     if ('mediaSession' in navigator) {
