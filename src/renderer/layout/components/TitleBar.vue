@@ -8,7 +8,7 @@
     <div class="title-bar__leading">
       <!-- 应用标题：Mac 靠左侧紧随控制按钮，其他系统靠左 -->
       <span class="title-bar__brand" :class="{ 'title-bar__brand--mac': isElectron && isMac }">
-        Alger Music
+        Lixiaonai Music
       </span>
     </div>
 
