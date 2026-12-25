@@ -61,7 +61,6 @@
 
     <!-- Dropdown Menu -->
     <song-item-dropdown
-      v-if="isElectron"
       :item="item"
       :show="showDropdown"
       :x="dropdownX"
@@ -72,7 +71,7 @@
       @update:show="showDropdown = $event"
       @play="onPlayMusic"
       @play-next="handlePlayNext"
-      @download="downloadMusic"
+      @download="downloadMusic(item)"
       @download-lyric="downloadLyric(item)"
       @toggle-favorite="toggleFavorite"
       @toggle-dislike="toggleDislike"
@@ -86,7 +85,7 @@ import { NEllipsis, NImage } from 'naive-ui';
 
 import { useSongItem } from '@/hooks/useSongItem';
 import type { SongResult } from '@/types/music';
-import { getImgUrl, isElectron } from '@/utils';
+import { getImgUrl } from '@/utils';
 
 import SongItemDropdown from './SongItemDropdown.vue';
 
