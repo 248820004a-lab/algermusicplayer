@@ -162,20 +162,27 @@ export function useSongItem(props: { item: SongResult; canRemove?: boolean }) {
     return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
   };
 
+  // 统一打开歌曲菜单，并把坐标限制在视口内（手机端“更多”按钮靠右，直接按点击坐标会溢出屏幕）
+  const openDropdownAt = (clientX: number, clientY: number) => {
+    const menuWidth = 240;
+    const menuHeight = 340;
+    const maxX = Math.max(8, window.innerWidth - menuWidth - 8);
+    const maxY = Math.max(8, window.innerHeight - menuHeight - 8);
+    dropdownX.value = Math.min(Math.max(8, clientX), maxX);
+    dropdownY.value = Math.min(Math.max(8, clientY), maxY);
+    showDropdown.value = true;
+  };
+
   // 处理右键菜单
   const handleContextMenu = (e: MouseEvent) => {
     e.preventDefault();
-    showDropdown.value = true;
-    dropdownX.value = e.clientX;
-    dropdownY.value = e.clientY;
+    openDropdownAt(e.clientX, e.clientY);
   };
 
   // 处理菜单点击
   const handleMenuClick = (e: MouseEvent) => {
     e.preventDefault();
-    showDropdown.value = true;
-    dropdownX.value = e.clientX;
-    dropdownY.value = e.clientY;
+    openDropdownAt(e.clientX, e.clientY);
   };
 
   // 处理艺术家点击
