@@ -459,9 +459,7 @@ watchEffect(() => {
 const restartApp = () => window.electron.ipcRenderer.send('restart');
 const toLogin = () => router.push('/user');
 const toGithub = () => {};
-const toGithubRelease = () => {
-  window.location.href = 'https://donate.alger.fun/download';
-};
+const toGithubRelease = () => {};
 
 const isDark = computed({
   get: () => settingsStore.theme === 'dark',
