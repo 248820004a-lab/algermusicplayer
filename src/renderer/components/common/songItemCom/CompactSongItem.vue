@@ -99,7 +99,7 @@
         <div
           class="song-item-operating-menu"
           @click.stop="onMenuClick"
-          :class="{ 'opacity-0': !isHovering && !isPlaying }"
+          :class="{ 'opacity-0': !isMobile && !isHovering && !isPlaying }"
         >
           <i class="iconfont ri-more-fill"></i>
         </div>
@@ -114,6 +114,7 @@ import { computed, ref } from 'vue';
 
 import { usePlayerStore } from '@/store';
 import type { SongResult } from '@/types/music';
+import { isMobile } from '@/utils';
 
 import BaseSongItem from './BaseSongItem.vue';
 
