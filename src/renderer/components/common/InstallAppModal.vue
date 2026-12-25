@@ -75,9 +75,7 @@ onMounted(async () => {
   showModal.value = true;
 });
 
-const handleInstall = async (): Promise<void> => {
-  window.open('http://donate.alger.fun/download', '_blank');
-};
+const handleInstall = async (): Promise<void> => {};
 </script>
 
 <style lang="scss" scoped>
