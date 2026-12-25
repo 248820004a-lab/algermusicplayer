@@ -469,10 +469,9 @@ watchEffect(() => {
 
 const restartApp = () => window.electron.ipcRenderer.send('restart');
 const toLogin = () => router.push('/user');
-const toGithub = () => window.open('http://donate.alger.fun/download', '_blank');
-const toGithubRelease = () => {
-  window.location.href = 'https://donate.alger.fun/download';
-};
+// 已取消跳转：点击顶栏 GitHub 图标与菜单“当前版本”行，不再打开 donate.alger.fun
+const toGithub = () => {};
+const toGithubRelease = () => {};
 
 const isDark = computed({
   get: () => settingsStore.theme === 'dark',
