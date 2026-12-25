@@ -6,7 +6,7 @@
     "enabled": true
   },
   "assets": {
-    "directory": "./out/renderer",
+    "directory": "./out/web",
     "not_found_handling": "single-page-application"
   }
 }
