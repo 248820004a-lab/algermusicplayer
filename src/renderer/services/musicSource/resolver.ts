@@ -127,6 +127,12 @@ const verifyMedia = async (
     buildPluginMediaUrl(media.url, media.headers),
     PROBE_TIMEOUT_MS
   );
+  if (actualSeconds === 'timeout') {
+    // 弱网/走代理时音频元数据可能超过限时才回来（手机实测 7~8 秒），
+    // 超时不等于地址无效：放行交给播放器按需加载，坏链由播放失败逻辑兜底，
+    // 避免把能用的地址误杀导致“当前歌曲播放失败，播放下一首”连续跳过。
+    return { media };
+  }
   if (typeof actualSeconds !== 'number') return INVALID_URL;
 
   if (!isSongDurationMatched(actualSeconds, expectedSeconds)) {
