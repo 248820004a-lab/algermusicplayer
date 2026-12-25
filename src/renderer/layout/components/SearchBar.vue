@@ -123,6 +123,16 @@
       }}
     </n-tooltip>
 
+    <!-- 刷新页面（清掉过期播放缓存后重载） -->
+    <n-tooltip trigger="hover">
+      <template #trigger>
+        <button class="action-btn" @click="handleHardRefresh">
+          <i class="ri-refresh-line" />
+        </button>
+      </template>
+      {{ t('comp.searchBar.refresh') }}
+    </n-tooltip>
+
     <!-- 用户 -->
     <n-popover trigger="hover" placement="bottom-end" :show-arrow="false" raw>
       <template #trigger>
@@ -229,6 +239,7 @@ import { useSearchStore } from '@/store/modules/search';
 import { useSettingsStore } from '@/store/modules/settings';
 import { useUserStore } from '@/store/modules/user';
 import { getImgUrl, isElectron } from '@/utils';
+import { hardRefresh } from '@/utils/hardRefresh';
 import { checkUpdate, UpdateResult } from '@/utils/update';
 
 import config from '../../../../package.json';
@@ -458,8 +469,10 @@ watchEffect(() => {
 
 const restartApp = () => window.electron.ipcRenderer.send('restart');
 const toLogin = () => router.push('/user');
-const toGithub = () => {};
-const toGithubRelease = () => {};
+const toGithub = () => window.open('http://donate.alger.fun/download', '_blank');
+const toGithubRelease = () => {
+  window.location.href = 'https://donate.alger.fun/download';
+};
 
 const isDark = computed({
   get: () => settingsStore.theme === 'dark',
@@ -478,9 +491,14 @@ const selectItem = (key: string) => {
       router.push('/user');
       break;
     case 'refresh':
-      window.location.reload();
+      // 强制刷新：清掉过期歌曲直链与地址缓存后重载页面
+      void hardRefresh();
       break;
   }
+};
+
+const handleHardRefresh = () => {
+  void hardRefresh();
 };
 
 const updateInfo = ref<UpdateResult>({
