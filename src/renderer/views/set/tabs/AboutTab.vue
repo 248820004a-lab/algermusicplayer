@@ -28,16 +28,6 @@
       </template>
     </setting-item>
 
-    <setting-item
-      :title="t('settings.about.author')"
-      :description="t('settings.about.authorDesc')"
-      clickable
-      @click="openAuthor"
-    >
-      <s-btn @click.stop="openAuthor">
-        <i class="ri-github-line mr-1"></i>{{ t('settings.about.gotoGithub') }}
-      </s-btn>
-    </setting-item>
   </setting-section>
 </template>
 
