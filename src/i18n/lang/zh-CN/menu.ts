@@ -25,6 +25,6 @@ export default {
   checkUpdates: '检查更新…',
   projectWebsite: '项目主页',
   feedback: '问题反馈',
-  about: '关于 Alger Music Player',
+  about: '关于 Lixiaonai Music Player',
   actionFailed: '菜单操作失败，请重试'
 };
