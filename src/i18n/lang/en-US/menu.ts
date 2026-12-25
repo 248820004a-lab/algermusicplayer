@@ -25,6 +25,6 @@ export default {
   checkUpdates: 'Check for Updates…',
   projectWebsite: 'Project Website',
   feedback: 'Report an Issue',
-  about: 'About Alger Music Player',
+  about: 'About Lixiaonai Music Player',
   actionFailed: 'The menu action failed. Please try again.'
 };
