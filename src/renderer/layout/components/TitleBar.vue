@@ -121,11 +121,7 @@ const {
   confirmCloseAction
 } = useWindowControls();
 
-const openDownloadPage = () => {
-  if (!isElectron) {
-    window.open('http://donate.alger.fun/download', '_blank');
-  }
-};
+const openDownloadPage = () => {};
 
 const handleTitleBarDblClick = (event: MouseEvent) => {
   const target = event.target as HTMLElement | null;
