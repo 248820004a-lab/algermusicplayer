@@ -51,9 +51,14 @@
       </n-ellipsis>
     </div>
 
-    <!-- More Button -->
+    <!-- More Button（移动端无 hover，常显） -->
     <button
-      class="more-btn flex h-8 w-8 items-center justify-center rounded-full opacity-0 transition-all duration-300 group-hover:bg-white dark:group-hover:bg-neutral-800 group-hover:opacity-100 hover:scale-110 active:scale-95"
+      class="more-btn flex h-8 w-8 items-center justify-center rounded-full transition-all duration-300 hover:scale-110 active:scale-95"
+      :class="
+        isMobile
+          ? 'opacity-100'
+          : 'opacity-0 group-hover:bg-white dark:group-hover:bg-neutral-800 group-hover:opacity-100'
+      "
       @click.stop="onMenuClick"
     >
       <i class="ri-more-fill text-sm text-neutral-600 dark:text-neutral-300"></i>
@@ -85,7 +90,7 @@ import { NEllipsis, NImage } from 'naive-ui';
 
 import { useSongItem } from '@/hooks/useSongItem';
 import type { SongResult } from '@/types/music';
-import { getImgUrl } from '@/utils';
+import { getImgUrl, isMobile } from '@/utils';
 
 import SongItemDropdown from './SongItemDropdown.vue';
 
