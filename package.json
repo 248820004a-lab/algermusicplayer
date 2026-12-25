@@ -18,6 +18,7 @@
     "dev": "electron-vite dev",
     "dev:web": "vite dev",
     "build": "electron-vite build",
+    "build:web": "vite build --outDir ../../out/web",
     "postinstall": "electron-builder install-app-deps",
     "fix-sandbox": "node scripts/fix-sandbox.js",
     "build:unpack": "npm run build && electron-builder --dir",
@@ -41,6 +42,8 @@
     ]
   },
   "dependencies": {
+    "he": "^1.2.0",
+    "qs": "^6.13.0",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@httptoolkit/dbus-native": "^0.1.5",
