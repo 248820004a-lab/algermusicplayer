@@ -75,8 +75,9 @@ const copyText = () => {
   message.success(t('common.copySuccess'));
 };
 
+// 已取消打赏弹层“捐赠列表”按钮的外链跳转：点击后不再打开 donate.alger.fun
 const toDonateList = () => {
-  window.open('http://donate.alger.fun/download', '_blank');
+  // no-op：保留空实现，按钮仍可点击但不做任何跳转
 };
 
 defineProps({
