@@ -546,7 +546,7 @@ class AudioService {
         this._isLoading = true;
         this.currentTrack = track;
         this.setupEQ();
-        loadTimer = setTimeout(() => failLoad(new Error('Audio loading timed out')), 20000);
+        loadTimer = setTimeout(() => failLoad(new Error('Audio loading timed out')), 30000);
         const onError = () => {
           if (settled) return;
           removeListeners();
