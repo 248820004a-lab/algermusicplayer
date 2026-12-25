@@ -25,6 +25,6 @@ export default {
   checkUpdates: 'アップデートを確認…',
   projectWebsite: 'プロジェクトのホームページ',
   feedback: '問題を報告',
-  about: 'Alger Music Player について',
+  about: 'Lixiaonai Music Player について',
   actionFailed: 'メニュー操作に失敗しました。再試行してください。'
 };
