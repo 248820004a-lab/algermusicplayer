@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "algermusicplayer",
+  "compatibility_date": "2026-12-25",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "./out/renderer",
+    "not_found_handling": "single-page-application"
+  }
+}
