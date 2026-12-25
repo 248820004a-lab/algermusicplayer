@@ -1,5 +1,5 @@
-const API_ORIGIN = 'https://netease-music-api-33547.app.workbuddy.host';
-const SHARECODE = 'GWKMCVQZNV';
+const API_ORIGIN = 'https://netease-music-api-v2.app.workbuddy.host';
+const SHARECODE = '6F6ZGMO3GM';
 
 export default {
   async fetch(request, env) {
