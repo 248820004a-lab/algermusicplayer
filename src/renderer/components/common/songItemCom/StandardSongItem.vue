@@ -79,6 +79,14 @@
           </template>
           {{ t('songItem.menu.playNext') }}
         </n-tooltip>
+        <!-- 移动端没有右键菜单，提供可见的“更多”按钮打开歌曲菜单（含下载） -->
+        <div
+          v-if="isMobile"
+          class="song-item-operating-more"
+          @click.stop="onOpenMenu"
+        >
+          <i class="iconfont ri-more-fill"></i>
+        </div>
         <div
           class="song-item-operating-play bg-gray-300 dark:bg-gray-800 animate__animated"
           :class="{ 'bg-green-600': isPlaying, animate__flipInY: playLoading }"
@@ -99,7 +107,7 @@ import { useI18n } from 'vue-i18n';
 
 import { usePlayerStore } from '@/store';
 import type { SongResult } from '@/types/music';
-import { getImgUrl } from '@/utils';
+import { getImgUrl, isMobile } from '@/utils';
 
 import BaseSongItem from './BaseSongItem.vue';
 
@@ -151,6 +159,9 @@ const onPlayMusic = () => {
 const onPlayNext = () => {
   baseItem.value?.handlePlayNext();
 };
+const onOpenMenu = (event: MouseEvent) => {
+  baseItem.value?.handleMenuClick(event);
+};
 </script>
 
 <style lang="scss" scoped>
@@ -188,6 +199,18 @@ const onPlayNext = () => {
 
     &-like {
       @apply mr-2 cursor-pointer ml-4 transition-all;
+    }
+
+    &-more {
+      @apply mr-2 cursor-pointer transition-all;
+
+      .iconfont {
+        @apply text-xl transition;
+      }
+
+      &:active {
+        @apply text-green-500;
+      }
     }
 
     &-next {
