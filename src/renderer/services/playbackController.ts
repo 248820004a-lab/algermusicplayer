@@ -133,7 +133,7 @@ const updateDocumentTitle = (music: SongResult): void => {
       ''
     )}`;
   }
-  document.title = 'AlgerMusic - ' + title;
+  document.title = 'LixiaonaiMusic - ' + title;
 };
 
 // ==================== 导出函数 ====================
