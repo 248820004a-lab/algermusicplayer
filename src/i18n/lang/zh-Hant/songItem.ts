@@ -16,6 +16,8 @@ export default {
     addToPlaylistNeedLogin: '請使用 Cookie 或掃碼登入後再新增至播放清單（UID 登入無法使用此功能）',
     downloadFailed: '下載失敗',
     downloadQueued: '已加入下載佇列',
+    webDownloadSuccess: '下載完成',
+    webDownloadOpened: '已在新分頁開啟音訊，請在頁面中儲存',
     addedToNextPlay: '已新增至下一首播放',
     getUrlFailed: '取得音樂下載位址失敗，請檢查是否登入',
     noLyric: '該歌曲暫無歌詞',
