@@ -13,7 +13,6 @@
     <slot name="operating"></slot>
 
     <song-item-dropdown
-      v-if="isElectron"
       :item="item"
       :show="showDropdown"
       :x="dropdownX"
@@ -36,7 +35,6 @@
 <script lang="ts" setup>
 import { useSongItem } from '@/hooks/useSongItem';
 import type { SongResult } from '@/types/music';
-import { isElectron } from '@/utils';
 
 import SongItemDropdown from './SongItemDropdown.vue';
 
