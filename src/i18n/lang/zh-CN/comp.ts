@@ -88,11 +88,11 @@ export default {
     wechatQR: '微信收款码',
     coffeeDesc: '一杯咖啡，一份支持',
     coffeeDescLinkText: '查看更多',
-    groupText: '微信公众号：AlgerMusic',
+    groupText: '有条件的话，能投喂一下吗',
     messages: {
       copySuccess: '已复制到剪贴板'
     },
-    donateList: '请我喝咖啡'
+    donateList: '谢谢你好心人'
   },
   playlistType: {
     title: '歌单分类',
