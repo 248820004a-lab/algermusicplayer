@@ -134,6 +134,11 @@ const verifyMedia = async (
     return { media };
   }
   if (typeof actualSeconds !== 'number') return INVALID_URL;
+  if (!Number.isFinite(actualSeconds) || actualSeconds <= 0) {
+    // 部分手机内置浏览器（老内核 WebView）在 loadedmetadata 时给出 duration=0/NaN，
+    // 这是内核没读出时长，不代表地址无效；同样放行交给播放器兜底。
+    return { media };
+  }
 
   if (!isSongDurationMatched(actualSeconds, expectedSeconds)) {
     console.warn(
