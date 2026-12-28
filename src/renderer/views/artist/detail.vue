@@ -220,6 +220,7 @@
 
           <!-- Tab Navigation -->
           <section class="tab-nav page-padding-x pt-4 md:pt-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
             <div
               class="tab-list relative flex gap-1 p-1 bg-neutral-100 dark:bg-neutral-800/50 rounded-xl w-fit"
             >
@@ -243,6 +244,36 @@
                   />
                 </Transition>
               </button>
+            </div>
+
+            <!-- Sort Toggle (Songs tab): 最热 / 最新 -->
+            <div
+              v-if="activeTab === 'songs'"
+              class="song-sort flex p-1 bg-neutral-100 dark:bg-neutral-800/50 rounded-xl"
+            >
+              <button
+                class="sort-item px-3 md:px-4 py-2 md:py-2.5 rounded-lg text-sm font-medium transition-all duration-200"
+                :class="
+                  sortOrder === 'hot'
+                    ? 'bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white shadow-sm'
+                    : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300'
+                "
+                @click="handleSortChange('hot')"
+              >
+                {{ t('artist.sortHot') }}
+              </button>
+              <button
+                class="sort-item px-3 md:px-4 py-2 md:py-2.5 rounded-lg text-sm font-medium transition-all duration-200"
+                :class="
+                  sortOrder === 'time'
+                    ? 'bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white shadow-sm'
+                    : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300'
+                "
+                @click="handleSortChange('time')"
+              >
+                {{ t('artist.sortNew') }}
+              </button>
+            </div>
             </div>
           </section>
 
@@ -507,6 +538,8 @@ const getCacheKey = (id: string | number) => `artist_${id}`;
 // 搜索和布局相关
 const searchKeyword = ref('');
 const isSearchVisible = ref(false);
+// 歌曲排序：hot 最热 / time 最新
+const sortOrder = ref<'hot' | 'time'>('hot');
 const isCompactLayout = ref(
   isMobile.value ? false : localStorage.getItem('musicListLayout') === 'compact'
 );
@@ -603,6 +636,7 @@ const loadSongs = async () => {
     const { page, pageSize } = songPage.value;
     const res = await getArtistTopSongs({
       id: artistId.value,
+      order: sortOrder.value,
       limit: pageSize,
       offset: (page - 1) * pageSize
     });
@@ -632,6 +666,40 @@ const loadSongs = async () => {
     console.error('加载歌曲失败:', error);
   } finally {
     songLoading.value = false;
+  }
+};
+
+// 切换排序（最热 / 最新）：重置分页后重新拉取该歌手的歌曲
+const handleSortChange = (order: 'hot' | 'time') => {
+  if (sortOrder.value === order) return;
+  sortOrder.value = order;
+  // 清掉该歌手的页面缓存，避免返回时又显示旧排序的数据
+  if (artistId.value) artistDataCache.delete(getCacheKey(artistId.value));
+  songs.value = [];
+  songPage.value = {
+    page: 1,
+    pageSize: 50,
+    hasMore: true
+  };
+  loadSongs();
+};
+
+// 搜索时如果当前已加载的歌曲里匹配太少，自动往后多拉几页该歌手的歌再筛
+const expandSearchResults = async () => {
+  const kw = searchKeyword.value.trim();
+  if (!kw) return;
+  let extra = 0;
+  while (
+    searchKeyword.value.trim() === kw &&
+    filteredSongs.value.length < 6 &&
+    songPage.value.hasMore &&
+    !songLoading.value &&
+    extra < 4
+  ) {
+    const before = songs.value.length;
+    await loadSongs();
+    if (songs.value.length === before) break;
+    extra++;
   }
 };
 
@@ -844,11 +912,14 @@ watch([songsLoadMoreRef, albumsLoadMoreRef], () => {
   setupObservers();
 });
 
-// 搜索词变化时重新设置观察器
-watch(searchKeyword, () => {
+// 搜索词变化时重新设置观察器，并自动补拉更多页提高搜索命中
+watch(searchKeyword, (val) => {
   nextTick(() => {
     setupObservers();
   });
+  if (val && val.trim()) {
+    expandSearchResults();
+  }
 });
 
 onActivated(() => {
