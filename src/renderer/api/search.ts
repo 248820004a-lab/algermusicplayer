@@ -7,19 +7,33 @@ interface IParams {
   limit?: number;
   offset?: number;
 }
-// 关键词覆盖度重排：版本词/限定词同时命中的结果（如「兰亭序 粤语版」里真正带粤语的版本）
-// 被网易云的排序埋在后面时把它们顶到最前；没有"全命中"结果时保持原顺序不动。
-const reRankCharsRe = /[\s\-_/·.,，。!?！？:：'"“”‘’()（）[\]【】]+/;
+// 关键词覆盖度重排（兼容中文不带空格的关键词，如「兰亭序粤语版」）：
+// 把关键词和结果文本都去掉标点后切成字符二元组（bigram），按「关键词 bigram 被结果文本覆盖的比例」打分。
+// 真正同时包含歌名和版本词的结果（如「兰亭序 (粤语版) 王十三」）得分最高，会被顶到第一页最前面；
+// 同分保持网易云原顺序；名字带「片段/试听」的略降权，让完整版排在片段版前面。
+// 普通关键词（如「晴天」「周杰伦」）几乎所有结果都拿满同分，顺序保持不变。
+const reRankCharsRe = /[\s\-_/·.,，。!?！？:：'"“”‘’()（）[\]【】]+/g;
 const normalize = (v: unknown) => String(v ?? '').toLowerCase().replace(reRankCharsRe, '');
+const PARTIAL_NAME_RE = /片段|試聽|试听|截取|preview|sample/i;
+
+const keywordBigrams = (text: string) => {
+  const set = new Set<string>();
+  if (!text) return set;
+  if (text.length <= 2) {
+    set.add(text);
+    return set;
+  }
+  for (let i = 0; i < text.length - 1; i++) set.add(text.slice(i, i + 2));
+  return set;
+};
 
 const rankByKeywordCoverage = <T extends Record<string, any>>(songs: T[], keyword: string): T[] => {
-  const tokens = String(keyword || '')
-    .split(reRankCharsRe)
-    .map((t) => normalize(t))
-    .filter(Boolean);
-  if (tokens.length < 2 || songs.length < 2) return songs;
+  const kw = normalize(keyword);
+  if (kw.length < 2 || songs.length < 2) return songs;
+  const grams = [...keywordBigrams(kw)];
+  if (!grams.length) return songs;
 
-  const coverage = (song: T) => {
+  const score = (song: T) => {
     const hay = normalize(
       [
         song.name,
@@ -32,25 +46,20 @@ const rankByKeywordCoverage = <T extends Record<string, any>>(songs: T[], keywor
         .filter(Boolean)
         .join(' ')
     );
-    let score = 0;
-    for (const tk of tokens) {
-      // 「粤语版」也认「粤语」这种少半个字的命中
-      if (hay.includes(tk) || (tk.length > 2 && hay.includes(tk.slice(0, -1)))) score++;
-    }
-    return score;
+    let hit = 0;
+    for (const g of grams) if (hay.includes(g)) hit++;
+    let s = hit / grams.length;
+    if (PARTIAL_NAME_RE.test(String(song.name || ''))) s -= 0.05;
+    return s;
   };
 
-  const scored = songs.map((song, index) => ({
-    song,
-    index,
-    cover: coverage(song),
-    full: coverage(song) >= tokens.length
-  }));
-  if (!scored.some((x) => x.full)) return songs;
-  // 全命中的排最前，组内保持网易云原顺序（稳定排序）
-  return scored
-    .sort((a, b) => Number(b.full) - Number(a.full) || a.index - b.index)
-    .map((x) => x.song);
+  const scored = songs.map((song, index) => ({ song, index, s: score(song) }));
+  const best = scored.reduce((max, x) => Math.max(max, x.s), 0);
+  const lowest = scored.reduce((min, x) => Math.min(min, x.s), 1);
+  // 没有区分度（结果全都拿同样的分）就不重排，避免无意义的抖动
+  if (best <= 0.5 || best - lowest < 0.25) return songs;
+  // 按得分降序，同分保持网易云原顺序
+  return [...scored].sort((a, b) => b.s - a.s || a.index - b.index).map((x) => x.song);
 };
 
 // 搜索内容
