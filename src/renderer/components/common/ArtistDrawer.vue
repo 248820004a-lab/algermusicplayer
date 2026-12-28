@@ -197,13 +197,23 @@ const loadSongs = async () => {
     });
 
     const ids = res.data.songs.map((item) => item.id);
-    const songsDetail = await getMusicDetail(ids);
+    // /song/detail 被风控时用 artist/songs 原始数据兜底（本身已含 al/ar/dt）
+    let rawSongs: any[] = [];
+    if (ids.length) {
+      try {
+        const songsDetail = await getMusicDetail(ids);
+        rawSongs = songsDetail.data?.songs || [];
+      } catch (error) {
+        console.warn('获取歌曲详情失败，回退使用 artist/songs 原始数据:', error);
+      }
+    }
+    if (!rawSongs.length) rawSongs = res.data.songs || [];
 
-    if (songsDetail.data?.songs) {
-      const newSongs = songsDetail.data.songs.map((item) => {
+    if (rawSongs.length) {
+      const newSongs = rawSongs.map((item) => {
         return {
           ...item,
-          picUrl: item.al.picUrl,
+          picUrl: item.al?.picUrl,
           song: {
             artists: item.ar,
             name: item.name,
@@ -214,6 +224,8 @@ const loadSongs = async () => {
       songs.value = page === 1 ? newSongs : [...songs.value, ...newSongs];
       songPage.value.hasMore = newSongs.length === pageSize;
       songPage.value.page++;
+    } else {
+      songPage.value.hasMore = false;
     }
   } catch (error) {
     console.error('加载歌曲失败:', error);
