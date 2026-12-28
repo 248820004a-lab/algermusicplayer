@@ -642,13 +642,24 @@ const loadSongs = async () => {
     });
 
     const ids = res.data.songs.map((item) => item.id);
-    const songsDetail = await getMusicDetail(ids);
+    // /song/detail 被风控时不能让整页空白：artist/songs 本身就返回完整歌曲结构（含 al/ar/dt），
+    // 详情接口失败就直接用原始数据兜底。
+    let rawSongs: any[] = [];
+    if (ids.length) {
+      try {
+        const songsDetail = await getMusicDetail(ids);
+        rawSongs = songsDetail.data?.songs || [];
+      } catch (error) {
+        console.warn('获取歌曲详情失败，回退使用 artist/songs 原始数据:', error);
+      }
+    }
+    if (!rawSongs.length) rawSongs = res.data.songs;
 
-    if (songsDetail.data?.songs) {
-      const newSongs = songsDetail.data.songs.map((item) => {
+    if (rawSongs.length) {
+      const newSongs = rawSongs.map((item) => {
         return {
           ...item,
-          picUrl: item.al.picUrl,
+          picUrl: item.al?.picUrl,
           song: {
             artists: item.ar,
             name: item.name,
