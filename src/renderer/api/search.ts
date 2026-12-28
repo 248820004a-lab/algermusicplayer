@@ -8,10 +8,44 @@ interface IParams {
   offset?: number;
 }
 // 搜索内容
-export const getSearch = (params: IParams) => {
-  return request.get<any>('/cloudsearch', {
-    params
-  });
+export const getSearch = async (params: IParams) => {
+  // 版权下架的原唱（如周杰伦的《晴天》）不在网易云搜索索引里，但仍在歌手曲库中：
+  // 单曲搜索第一页时，用「歌手名 + 歌名」再向服务端要一份歌手曲库里的同名歌，顶到最前面。
+  const wantBackfill = params.type === 1 && (params.offset || 0) === 0 && !!params.keywords?.trim();
+
+  const [res, extraRes] = await Promise.all([
+    request.get<any>('/cloudsearch', { params }),
+    wantBackfill
+      ? request
+          .get<any>('/search/artist-songs', {
+            params: { keywords: params.keywords, limit: 8 }
+          })
+          .catch((error) => {
+            console.warn('歌手曲库补搜失败:', error);
+            return null;
+          })
+      : Promise.resolve(null)
+  ]);
+
+  if (wantBackfill && extraRes) {
+    const extraSongs = extraRes?.data?.result?.songs;
+    const result = res?.data?.result;
+    if (Array.isArray(extraSongs) && extraSongs.length && result) {
+      const base: any[] = Array.isArray(result.songs) ? result.songs : [];
+      const seen = new Set(base.map((s: any) => s.id));
+      const fresh = extraSongs.filter((s: any) => s && s.id && !seen.has(s.id));
+      if (fresh.length) {
+        const pageSize = params.limit || 30;
+        // 第一页是满页时保持总数不变，避免打乱上层「songs.length === pageSize 即还有下一页」的判定
+        const merged =
+          base.length >= pageSize ? [...fresh, ...base].slice(0, base.length) : [...fresh, ...base];
+        result.songs = merged;
+        result.songCount = (Number(result.songCount) || base.length) + (merged.length - base.length);
+      }
+    }
+  }
+
+  return res;
 };
 
 /**
