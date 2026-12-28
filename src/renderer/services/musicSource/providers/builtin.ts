@@ -76,6 +76,30 @@ export const customApiProvider: MusicSourceProvider = {
   }
 };
 
+// ─── 酷我外源（网易云曲库里没有的歌：搜索页「其他音源」点播） ────────────────
+// 播放地址是服务端的稳定代理 /kw/audio?rid=…（服务端每次现换酷我直链，不会过期）
+
+const KUWO_AUDIO_BASE =
+  'https://netease-music-api-v2.app.workbuddy.host/kw/audio?rid='; // 末尾拼 rid + &sharecode=6F6ZGMO3GM
+const KUWO_SHARECODE = '6F6ZGMO3GM';
+
+export const kuwoProvider: MusicSourceProvider = {
+  key: 'kuwo',
+  name: '酷我',
+  kind: 'builtin',
+  icon: 'ri-music-2-fill',
+  color: '#f59e0b',
+  builtin: true,
+  available: true,
+  resolve: async (song: SongResult) => {
+    if (song.source !== 'kuwo') return null;
+    // 伪 id：990000000000 + MUSIC 数字（见 ExternalSourceResults.vue 的 toSongId）
+    const digits = Number(String(song.id)) - 990000000000;
+    if (!Number.isFinite(digits) || digits <= 0) return null;
+    return toMediaSource(`${KUWO_AUDIO_BASE}MUSIC_${digits}&sharecode=${KUWO_SHARECODE}`);
+  }
+};
+
 // ─── GD 音乐台（聚合解析） ───────────────────────────────────────────────
 
 export const gdmusicProvider: MusicSourceProvider = {
@@ -140,6 +164,7 @@ export const unblockProviders: MusicSourceProvider[] = UNBLOCK_PLATFORMS.map(cre
 export const builtinProviders: MusicSourceProvider[] = [
   customApiProvider,
   neteaseProvider,
+  kuwoProvider,
   gdmusicProvider,
   ...unblockProviders
 ];

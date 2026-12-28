@@ -7,6 +7,52 @@ interface IParams {
   limit?: number;
   offset?: number;
 }
+// 关键词覆盖度重排：版本词/限定词同时命中的结果（如「兰亭序 粤语版」里真正带粤语的版本）
+// 被网易云的排序埋在后面时把它们顶到最前；没有"全命中"结果时保持原顺序不动。
+const reRankCharsRe = /[\s\-_/·.,，。!?！？:：'"“”‘’()（）[\]【】]+/;
+const normalize = (v: unknown) => String(v ?? '').toLowerCase().replace(reRankCharsRe, '');
+
+const rankByKeywordCoverage = <T extends Record<string, any>>(songs: T[], keyword: string): T[] => {
+  const tokens = String(keyword || '')
+    .split(reRankCharsRe)
+    .map((t) => normalize(t))
+    .filter(Boolean);
+  if (tokens.length < 2 || songs.length < 2) return songs;
+
+  const coverage = (song: T) => {
+    const hay = normalize(
+      [
+        song.name,
+        song.al?.name,
+        song.album?.name,
+        ...(song.ar || song.artists || []).map((a: any) => a?.name),
+        ...(song.alia || []),
+        ...(song.tns || [])
+      ]
+        .filter(Boolean)
+        .join(' ')
+    );
+    let score = 0;
+    for (const tk of tokens) {
+      // 「粤语版」也认「粤语」这种少半个字的命中
+      if (hay.includes(tk) || (tk.length > 2 && hay.includes(tk.slice(0, -1)))) score++;
+    }
+    return score;
+  };
+
+  const scored = songs.map((song, index) => ({
+    song,
+    index,
+    cover: coverage(song),
+    full: coverage(song) >= tokens.length
+  }));
+  if (!scored.some((x) => x.full)) return songs;
+  // 全命中的排最前，组内保持网易云原顺序（稳定排序）
+  return scored
+    .sort((a, b) => Number(b.full) - Number(a.full) || a.index - b.index)
+    .map((x) => x.song);
+};
+
 // 搜索内容
 export const getSearch = async (params: IParams) => {
   // 版权下架的原唱（如周杰伦的《晴天》）不在网易云搜索索引里，但仍在歌手曲库中：
@@ -42,6 +88,14 @@ export const getSearch = async (params: IParams) => {
         result.songs = merged;
         result.songCount = (Number(result.songCount) || base.length) + (merged.length - base.length);
       }
+    }
+  }
+
+  // 单曲搜索第一页：按关键词覆盖度重排（版本词限定如「粤语版」等，避免被埋到第二页）
+  if (wantBackfill && params.keywords) {
+    const result = res?.data?.result;
+    if (result && Array.isArray(result.songs) && result.songs.length > 1) {
+      result.songs = rankByKeywordCoverage(result.songs, params.keywords);
     }
   }
 

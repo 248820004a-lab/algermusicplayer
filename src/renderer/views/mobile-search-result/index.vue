@@ -69,6 +69,13 @@
         <i class="ri-search-line"></i>
         <span>{{ t('comp.musicList.noSearchResults') }}</span>
       </div>
+
+      <!-- 外部音源：酷我（网易云没有的歌在这里补） -->
+      <external-source-results
+        v-if="searchType === SEARCH_TYPE.MUSIC && keyword"
+        :keyword="keyword"
+        class="mt-6 px-3"
+      />
     </div>
   </div>
 </template>
@@ -79,6 +86,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import { getSearch } from '@/api/search';
+import ExternalSourceResults from '@/components/common/ExternalSourceResults.vue';
 import SearchItem from '@/components/common/SearchItem.vue';
 import SongItem from '@/components/common/SongItem.vue';
 import { SEARCH_TYPE, SEARCH_TYPES } from '@/const/bar-const';

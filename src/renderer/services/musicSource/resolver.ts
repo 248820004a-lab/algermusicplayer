@@ -227,8 +227,14 @@ export const resolveSong = async (
   // 任何播放地址（整个播放链路失效）。Web 只能走纯 HTTP 的内置网易云源。
   let candidates = orderedProviders(sourceKeys);
   if (!isElectron) {
-    const netease = findProvider('netease');
-    candidates = netease && netease.available !== false ? [netease] : [];
+    // Web 端只能走纯 HTTP 的内置源：网易云歌走 netease；酷我外源（source==='kuwo'）走 kuwo
+    if (song.source === 'kuwo') {
+      const kuwo = findProvider('kuwo');
+      candidates = kuwo && kuwo.available !== false ? [kuwo] : [];
+    } else {
+      const netease = findProvider('netease');
+      candidates = netease && netease.available !== false ? [netease] : [];
+    }
   }
   const attempts: ResolveAttempt[] = [];
   const chainStart = Date.now();

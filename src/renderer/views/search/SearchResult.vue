@@ -125,7 +125,8 @@
 
             <template v-else>
               <!-- Music List Style (Songs) -->
-              <div v-if="searchType === SEARCH_TYPE.MUSIC" class="song-results-list">
+              <div v-if="searchType === SEARCH_TYPE.MUSIC">
+                <div class="song-results-list">
                 <div
                   v-for="(item, index) in searchDetail?.songs"
                   :key="item.id"
@@ -143,6 +144,14 @@
                     @select="(id, selected) => handleSelect(id, selected)"
                   />
                 </div>
+                </div>
+
+                <!-- 外部音源：酷我（网易云没有的歌在这里补） -->
+                <external-source-results
+                  v-if="searchType === SEARCH_TYPE.MUSIC"
+                  :keyword="currentKeyword"
+                  class="mt-10"
+                />
               </div>
 
               <!-- Grid Style (Albums, Playlists, MVs, Radios) -->
@@ -243,6 +252,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { getSearch } from '@/api/search';
 import PlayBottom from '@/components/common/PlayBottom.vue';
 import SearchItem from '@/components/common/SearchItem.vue';
+import ExternalSourceResults from '@/components/common/ExternalSourceResults.vue';
 import SongItem from '@/components/common/SongItem.vue';
 import { SEARCH_TYPE, SEARCH_TYPES } from '@/const/bar-const';
 import { useDownload } from '@/hooks/useDownload';
