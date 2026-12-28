@@ -46,6 +46,9 @@
           <i class="ri-timer-line text-green-400"></i>
           <span class="font-medium tabular-nums">{{ sleepTimerDisplayText }}</span>
         </div>
+        <div @click="handleOpenComments">
+          <i class="ri-chat-3-line"></i>
+        </div>
         <div @click="showPlayerSettings = true">
           <i class="ri-more-2-fill"></i>
         </div>
@@ -411,6 +414,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n';
 
 import MobilePlayerSettings from '@/components/player/MobilePlayerSettings.vue';
+import { useCommentModal } from '@/hooks/useCommentModal';
 import {
   allTime,
   artistList,
@@ -512,6 +516,13 @@ const toggleFavorite = () => {
   } else {
     playerStore.addToFavorite(playMusic.value.id as number);
   }
+};
+
+// 查看评论（只读弹层）
+const { openComments } = useCommentModal();
+const handleOpenComments = () => {
+  if (!playMusic.value?.id) return;
+  openComments(playMusic.value);
 };
 
 // 歌词全屏控制

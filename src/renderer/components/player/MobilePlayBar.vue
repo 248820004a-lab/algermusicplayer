@@ -53,6 +53,9 @@
         >
           <i class="iconfont ri-download-line"></i>
         </div>
+        <div class="mini-control-btn mini-comment-btn" @click.stop="handleOpenComments">
+          <i class="iconfont ri-chat-3-line"></i>
+        </div>
         <i class="iconfont icon-list mini-list-icon" @click="openPlayListDrawer"></i>
       </div>
     </div>
@@ -73,6 +76,7 @@ import { inject, onMounted, ref, watch } from 'vue';
 
 import MusicFullWrapper from '@/components/lyric/MusicFullWrapper.vue';
 import { artistList, playMusic, textColors } from '@/hooks/MusicHook';
+import { useCommentModal } from '@/hooks/useCommentModal';
 import { useDownload } from '@/hooks/useDownload';
 import { usePlaybackControl } from '@/hooks/usePlaybackControl';
 import { usePlayerStore } from '@/store/modules/player';
@@ -92,6 +96,13 @@ const { downloadMusic, isDownloading } = useDownload();
 const handleDownload = () => {
   if (!playMusic.value?.id || isDownloading.value) return;
   downloadMusic(playMusic.value);
+};
+
+// 查看评论（只读弹层）
+const { openComments } = useCommentModal();
+const handleOpenComments = () => {
+  if (!playMusic.value?.id) return;
+  openComments(playMusic.value);
 };
 
 // 背景颜色
@@ -305,7 +316,8 @@ watch(
           }
         }
 
-        &.mini-download-btn {
+        &.mini-download-btn,
+        &.mini-comment-btn {
           @apply w-8 h-8 mr-1;
 
           .iconfont {
@@ -315,7 +327,9 @@ watch(
           &:active {
             @apply text-green-500;
           }
+        }
 
+        &.mini-download-btn {
           &.is-loading {
             @apply opacity-50 pointer-events-none;
           }

@@ -163,6 +163,12 @@
         </template>
         {{ isDownloading ? t('songItem.message.downloading') : t('player.playBar.download') }}
       </n-tooltip>
+      <n-tooltip v-if="playMusic?.id" trigger="hover" :z-index="9999999">
+        <template #trigger>
+          <i class="iconfont ri-chat-3-line" @click="handleOpenComments" />
+        </template>
+        {{ t('comment.open') }}
+      </n-tooltip>
 
       <!-- 高级控制菜单按钮（整合了 EQ、定时关闭、播放速度） -->
       <advanced-controls-popover />
@@ -201,6 +207,7 @@ import {
   textColors
 } from '@/hooks/MusicHook';
 import { useArtist } from '@/hooks/useArtist';
+import { useCommentModal } from '@/hooks/useCommentModal';
 import { useDownload } from '@/hooks/useDownload';
 import { useFavorite } from '@/hooks/useFavorite';
 import { usePlaybackControl } from '@/hooks/usePlaybackControl';
@@ -235,6 +242,13 @@ const { downloadMusic, isDownloading } = useDownload();
 const handleDownload = () => {
   if (!playMusic.value || isDownloading.value) return;
   downloadMusic(playMusic.value);
+};
+
+// 查看评论（只读弹层）
+const { openComments } = useCommentModal();
+const handleOpenComments = () => {
+  if (!playMusic.value?.id) return;
+  openComments(playMusic.value);
 };
 
 // 播放模式

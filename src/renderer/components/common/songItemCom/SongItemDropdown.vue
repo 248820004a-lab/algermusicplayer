@@ -43,6 +43,7 @@ const emits = defineEmits([
   'play-next',
   'download',
   'download-lyric',
+  'comment',
   'add-to-playlist',
   'toggle-favorite',
   'toggle-dislike',
@@ -167,6 +168,12 @@ const dropdownOptions = computed<MenuOption[]>(() => {
       icon: () => h('i', { class: 'iconfont ri-file-text-line' })
     },
     {
+      // 网页端只读评论：点击打开评论弹层，不提供输入框
+      label: t('comment.open'),
+      key: 'comment',
+      icon: () => h('i', { class: 'iconfont ri-chat-3-line' })
+    },
+    {
       // 不做灰色禁用：点击时提示不可用原因，避免用户不知道"为什么用不了"（#706）
       label: t('songItem.menu.addToPlaylist'),
       key: 'addToPlaylist',
@@ -220,6 +227,9 @@ const handleSelect = (key: string | number) => {
       break;
     case 'downloadLyric':
       emits('download-lyric');
+      break;
+    case 'comment':
+      emits('comment');
       break;
     case 'playNext':
       emits('play-next');

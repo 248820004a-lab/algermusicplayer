@@ -78,6 +78,7 @@
       @play-next="handlePlayNext"
       @download="downloadMusic(item)"
       @download-lyric="downloadLyric(item)"
+      @comment="viewComments"
       @toggle-favorite="toggleFavorite"
       @toggle-dislike="toggleDislike"
       @remove="$emit('remove-song', $event)"
@@ -132,7 +133,8 @@ const {
   handleMenuClick,
   handleArtistClick,
   downloadMusic,
-  downloadLyric
+  downloadLyric,
+  viewComments
 } = useSongItem(props);
 
 const onPlayMusic = () => {

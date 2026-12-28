@@ -9,6 +9,7 @@ import { getImageBackground } from '@/utils/linearColor';
 
 import { dislikeRecommendedSong } from '../api/music';
 import { useArtist } from './useArtist';
+import { useCommentModal } from './useCommentModal';
 import { useDownload } from './useDownload';
 
 export function useSongItem(props: { item: SongResult; canRemove?: boolean }) {
@@ -18,6 +19,12 @@ export function useSongItem(props: { item: SongResult; canRemove?: boolean }) {
   const message = useMessage();
   const { downloadMusic, downloadLyric } = useDownload();
   const { navigateToArtist } = useArtist();
+  const { openComments } = useCommentModal();
+
+  // 查看评论（只读弹层）
+  const viewComments = () => {
+    openComments(props.item);
+  };
 
   // 状态变量
   const showDropdown = ref(false);
@@ -228,6 +235,7 @@ export function useSongItem(props: { item: SongResult; canRemove?: boolean }) {
     handleMouseEnter,
     handleMouseLeave,
     downloadMusic,
-    downloadLyric
+    downloadLyric,
+    viewComments
   };
 }

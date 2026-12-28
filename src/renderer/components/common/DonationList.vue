@@ -225,8 +225,9 @@ const fetchDonors = async () => {
   }
 };
 
+// 已取消“请我喝咖啡”按钮的外链跳转：点击后不再打开 donate.alger.fun
 const toDonateList = () => {
- 
+  // no-op：保留空实现，按钮仍可点击但不做任何跳转
 };
 
 onMounted(() => fetchDonors());
