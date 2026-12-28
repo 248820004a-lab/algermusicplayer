@@ -9,8 +9,9 @@ export const getArtistDetail = (id) => {
 export const getArtistTopSongs = (params) => {
   return request.get('/artist/songs', {
     params: {
-      ...params,
-      order: 'hot'
+      // 默认按最热；调用方可传 order: 'hot' | 'time' 切换排序
+      order: 'hot',
+      ...params
     }
   });
 };
