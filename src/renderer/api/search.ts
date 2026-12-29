@@ -1,3 +1,4 @@
+import { kuwoToSongResult, searchKuwo, type ExternalKuwoSong } from '@/api/externalSource';
 import { isElectron } from '@/utils';
 import request from '@/utils/request';
 
@@ -68,7 +69,7 @@ export const getSearch = async (params: IParams) => {
   // 单曲搜索第一页时，用「歌手名 + 歌名」再向服务端要一份歌手曲库里的同名歌，顶到最前面。
   const wantBackfill = params.type === 1 && (params.offset || 0) === 0 && !!params.keywords?.trim();
 
-  const [cloudRes, extraRes] = await Promise.all([
+  const [cloudRes, extraRes, kwRes] = await Promise.all([
     request.get<any>('/cloudsearch', { params }).catch((error) => {
       console.warn('云搜索失败，尝试用补搜结果兜底:', error);
       return null;
@@ -82,6 +83,13 @@ export const getSearch = async (params: IParams) => {
             console.warn('歌手曲库补搜失败:', error);
             return null;
           })
+      : Promise.resolve(null),
+    // 酷我外源：网易云目录里没有的新歌/独家歌（如周杰伦《摇滚圣徒》）直接补进主列表
+    wantBackfill
+      ? searchKuwo(params.keywords, 10).catch((error) => {
+          console.warn('酷我外源搜索失败:', error);
+          return null;
+        })
       : Promise.resolve(null)
   ]);
   // 主搜索偶尔会被网易云限流/风控返回空或报错：用补搜结果构造可渲染的结果，避免整页空白
@@ -108,6 +116,56 @@ export const getSearch = async (params: IParams) => {
           base.length >= pageSize ? [...fresh, ...base].slice(0, base.length) : [...fresh, ...base];
         result.songs = merged;
         result.songCount = (Number(result.songCount) || base.length) + (merged.length - base.length);
+      }
+    }
+  }
+
+  // 酷我外源结果：网易云没有同名同歌手的歌时，把酷我的版本并进主列表（可正常播放）
+  if (wantBackfill && kwRes) {
+    const kwSongs: ExternalKuwoSong[] = kwRes?.data?.result?.songs;
+    if (Array.isArray(kwSongs) && kwSongs.length) {
+      if (!res.data) res.data = {};
+      if (!res.data.result) res.data.result = { songs: [], songCount: 0 };
+      if (!Array.isArray(res.data.result.songs)) res.data.result.songs = [];
+      if (res.data.code !== 200) {
+        res.data.code = 200;
+        delete res.data.message;
+      }
+      const result = res.data.result;
+      const base: any[] = result.songs;
+      const norm = (v: unknown) =>
+        String(v ?? '')
+          .toLowerCase()
+          .replace(/[\s\-_/·.,，。!?！？:：'"“”‘’()（）[\]【】]+/g, '');
+      const hasSameSong = (kw: ExternalKuwoSong) => {
+        const kwName = norm(kw.name);
+        if (!kwName) return true;
+        const kwArtists = String(kw.artist || '')
+          .split(/[&/、,]/)
+          .map(norm)
+          .filter((x) => x.length >= 1);
+        return base.some((s: any) => {
+          const name = norm(s?.name);
+          if (!name) return false;
+          if (!(name === kwName || name.includes(kwName) || kwName.includes(name))) return false;
+          if (!kwArtists.length) return true;
+          const exArtists = (s.ar || s.artists || []).map((a: any) => norm(a?.name)).filter(Boolean);
+          if (!exArtists.length) return false;
+          return kwArtists.some((p) => exArtists.some((n) => n.includes(p) || p.includes(n)));
+        });
+      };
+      const freshKw = kwSongs
+        .filter((x) => x && x.name && x.rid && !hasSameSong(x))
+        .map((x) => kuwoToSongResult(x));
+      if (freshKw.length) {
+        const pageSize = params.limit || 30;
+        const merged =
+          base.length >= pageSize
+            ? [...freshKw, ...base].slice(0, base.length)
+            : [...freshKw, ...base];
+        result.songs = merged;
+        result.songCount =
+          (Number(result.songCount) || base.length) + Math.max(0, merged.length - base.length);
       }
     }
   }

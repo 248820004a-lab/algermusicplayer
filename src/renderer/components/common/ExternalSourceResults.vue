@@ -88,7 +88,12 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import { searchKuwo, type ExternalKuwoSong } from '@/api/externalSource';
+import {
+  kuwoSongId,
+  kuwoToSongResult,
+  searchKuwo,
+  type ExternalKuwoSong
+} from '@/api/externalSource';
 import { usePlayerStore } from '@/store/modules/player';
 import type { SongResult } from '@/types/music';
 
@@ -106,31 +111,8 @@ let requestSeq = 0;
 
 const visible = computed(() => loading.value || items.value.length > 0);
 
-// 酷我 rid → 数值伪 id（Mo. 99_000_000_000 + MUSIC 数字），与网易云 id 区间不重叠
-const KW_ID_BASE = 990000000000;
-const toSongId = (rid: string) => {
-  const digits = Number(String(rid).replace(/^MUSIC_/, ''));
-  return KW_ID_BASE + (Number.isFinite(digits) ? digits : 0);
-};
-
-const toSongResult = (item: ExternalKuwoSong): SongResult => {
-  const artist = item.artist || '';
-  return {
-    id: toSongId(item.rid),
-    name: item.name,
-    picUrl: item.picUrl || '',
-    ar: artist ? [{ id: 0, name: artist }] : [],
-    artists: artist ? [{ id: 0, name: artist }] : [],
-    al: { id: 0, name: item.album || '', picUrl: item.picUrl || '' },
-    album: { id: 0, name: item.album || '', picUrl: item.picUrl || '' },
-    dt: (item.duration || 0) * 1000,
-    duration: (item.duration || 0) * 1000,
-    count: 0,
-    source: 'kuwo',
-    // 稳定代理地址（服务端每次请求重新换酷我直链），可直接作为播放地址
-    playMusicUrl: item.playUrl
-  } as unknown as SongResult;
-};
+const toSongId = kuwoSongId;
+const toSongResult = (item: ExternalKuwoSong): SongResult => kuwoToSongResult(item);
 
 const isCurrent = (item: ExternalKuwoSong) => Number(playerStore.playMusic?.id) === toSongId(item.rid);
 const isPlaying = computed(() => playerStore.play && !!playerStore.playMusic?.id);
