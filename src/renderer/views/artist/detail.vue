@@ -672,7 +672,19 @@ const loadSongs = async () => {
           }
         };
       });
-      songs.value = page === 1 ? newSongs : [...songs.value, ...newSongs];
+      songs.value = page === 1 ? [] : songs.value;
+      // 同一歌手曲库里同名歌会在不同精选集重复出现（如「屋顶」多次），
+      // 只保留第一条，避免列表里重复且点到失效的旧版本
+      const seenNames = new Set(
+        songs.value.map((item: any) => String(item.name || '').trim().toLowerCase())
+      );
+      const uniqueNew = newSongs.filter((item: any) => {
+        const key = String(item.name || '').trim().toLowerCase();
+        if (!key || seenNames.has(key)) return false;
+        seenNames.add(key);
+        return true;
+      });
+      songs.value = page === 1 ? uniqueNew : [...songs.value, ...uniqueNew];
       songPage.value.hasMore = newSongs.length === pageSize;
       songPage.value.page++;
     } else {
@@ -736,9 +748,14 @@ const appendGlobalSearchMatches = async (kw: string) => {
     if (seq !== artistSearchSeq || !Array.isArray(list) || !list.length) return;
     const artistLower = artistName.toLowerCase();
     const existing = new Set(songs.value.map((s: any) => s.id));
+    const existingNames = new Set(
+      songs.value.map((s: any) => String(s.name || '').trim().toLowerCase())
+    );
     const toAdd = list
       .filter((s: any) => {
         if (!s || !s.id || existing.has(s.id)) return false;
+        const nameKey = String(s.name || '').trim().toLowerCase();
+        if (nameKey && existingNames.has(nameKey)) return false;
         const ars = s.ar || s.artists || [];
         return ars.some((a: any) => {
           const n = String(a?.name || '').toLowerCase();
