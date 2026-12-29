@@ -3,6 +3,8 @@ export type PluginMediaSource = {
   headers?: Record<string, string>;
   format?: string;
   br?: number;
+  /** 服务端标记：同一首歌的更长版本（如网易云只有剪辑版，完整版来自 B 站），时长校验放宽到「不短于标注」 */
+  fuller?: boolean;
 };
 
 /**
@@ -94,10 +96,12 @@ export const validatePluginMediaSource = (value: unknown): PluginMediaSource | n
       : undefined;
   const br =
     typeof raw.br === 'number' && Number.isFinite(raw.br) && raw.br > 0 ? raw.br : undefined;
+  const fuller = raw.fuller === true;
   return {
     url,
     ...(Object.keys(headers).length ? { headers } : {}),
     ...(format ? { format } : {}),
-    ...(br ? { br } : {})
+    ...(br ? { br } : {}),
+    ...(fuller ? { fuller: true } : {})
   };
 };
