@@ -82,12 +82,22 @@ export const getImgUrl = (url: string | undefined, size: string = '') => {
   // base64 Data URL 和本地文件路径不需要添加尺寸参数
   if (url.startsWith('data:') || url.startsWith('local://')) return url;
 
-  if (url.includes('thumbnail')) {
-    // 只替换最后一个 thumbnail 参数的尺寸
-    return url.replace(/thumbnail=\d+y\d+(?!.*thumbnail)/, `thumbnail=${size}`);
+  let normalized = url;
+  // 页面是 https，接口里个别 http 图片会被浏览器当混合内容拦掉，统一升级为 https
+  if (/^http:\/\//i.test(normalized)) {
+    if (/(126\.net|kuwo\.cn|kugou\.com|bilibili\.com|hdslb\.com)/i.test(normalized)) {
+      normalized = 'https://' + normalized.slice(7);
+    }
   }
 
-  const imgUrl = `${url}?param=${size}`;
+  if (normalized.includes('thumbnail')) {
+    // 只替换最后一个 thumbnail 参数的尺寸
+    return normalized.replace(/thumbnail=\d+y\d+(?!.*thumbnail)/, `thumbnail=${size}`);
+  }
+
+  // 已经带 query 的地址（比如酷我封面代理 /kw/cover?rid=...&sharecode=...）用 & 追加，避免破坏参数
+  const param = `param=${size}`;
+  const imgUrl = normalized.includes('?') ? `${normalized}&${param}` : `${normalized}?${param}`;
   return imgUrl;
 };
 
