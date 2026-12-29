@@ -74,12 +74,91 @@ async function fetchUpstream(request, targetUrl) {
   throw lastError || new Error('upstream fetch failed');
 }
 
+// QQ 音乐搜索（匿名）：Worker 运行在 Cloudflare 边缘，可访问 QQ；后端机房访问 QQ 会被拒。
+// 仅用于「发现歌名+歌手」，再交给后端 /search/qq-match 映射回网易云同曲（播放/歌词走现有链路）。
+const QQ_SEARCH_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
+
+async function qqDiscover(keywords, limit) {
+  try {
+    const u =
+      'https://c.y.qq.com/soso/fcgi-bin/client_search_cp?format=json&p=1&n=' +
+      encodeURIComponent(String(Math.min(Math.max(limit, 5), 10))) +
+      '&w=' +
+      encodeURIComponent(keywords) +
+      '&cr=1&new_json=1';
+    const r = await fetch(u, {
+      headers: { 'user-agent': QQ_SEARCH_UA, referer: 'https://y.qq.com/' },
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!r.ok) return [];
+    const j = await r.json();
+    const raw = j && j.data && j.data.song && Array.isArray(j.data.song.list) ? j.data.song.list : [];
+    return raw
+      .map((s) => ({
+        name: String((s && (s.name || s.title)) || '').trim(),
+        artist: ((s && s.singer) || [])
+          .map((x) => x && x.name)
+          .filter(Boolean)
+          .join('/'),
+        duration: Number(s && s.interval) || 0
+      }))
+      .filter((s) => s.name && s.artist)
+      .slice(0, 6);
+  } catch (err) {
+    return [];
+  }
+}
+
+function jsonNoStore(obj) {
+  return new Response(JSON.stringify(obj), {
+    status: 200,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+  });
+}
+
+// /api/search/artist-songs：原后端曲库补搜 + QQ 搜索召回，合并去重（QQ 召回项排前）
+async function handleArtistSongsWithQq(url) {
+  const keywords = (url.searchParams.get('keywords') || '').trim();
+  const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 12, 1), 50);
+  const upstreamUrl = buildUpstreamUrl(url);
+  const [orig, qqList] = await Promise.all([
+    fetch(upstreamUrl, { signal: AbortSignal.timeout(25000) })
+      .then((r) => r.json())
+      .catch(() => null),
+    keywords ? qqDiscover(keywords, limit) : Promise.resolve([])
+  ]);
+  const baseSongs = Array.isArray(orig && orig.result && orig.result.songs) ? orig.result.songs : [];
+  if (!qqList.length) {
+    return jsonNoStore({ code: 200, result: { songs: baseSongs, songCount: baseSongs.length } });
+  }
+  let extra = [];
+  try {
+    const items = encodeURIComponent(JSON.stringify(qqList));
+    const m = await fetch(`${API_ORIGIN}/search/qq-match?items=${items}&sharecode=${SHARECODE}`, {
+      signal: AbortSignal.timeout(25000)
+    }).then((r) => r.json());
+    extra = Array.isArray(m && m.result && m.result.songs) ? m.result.songs : [];
+  } catch (err) {
+    extra = [];
+  }
+  const seen = new Set(baseSongs.map((s) => s && s.id));
+  const merged = [...extra.filter((s) => s && s.id && !seen.has(s.id)), ...baseSongs];
+  return jsonNoStore({
+    code: 200,
+    result: { songs: merged.slice(0, Math.max(limit, baseSongs.length)), songCount: merged.length }
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) {
       // 其余请求交给静态资源（Workers Assets + SPA fallback）
       return env.ASSETS.fetch(request);
+    }
+    if (request.method === 'GET' && url.pathname === '/api/search/artist-songs') {
+      return handleArtistSongsWithQq(url);
     }
 
     const rule = request.method === 'GET' ? cacheRuleFor(url.pathname) : null;
