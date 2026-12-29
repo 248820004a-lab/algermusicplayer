@@ -68,8 +68,11 @@ export const getSearch = async (params: IParams) => {
   // 单曲搜索第一页时，用「歌手名 + 歌名」再向服务端要一份歌手曲库里的同名歌，顶到最前面。
   const wantBackfill = params.type === 1 && (params.offset || 0) === 0 && !!params.keywords?.trim();
 
-  const [res, extraRes] = await Promise.all([
-    request.get<any>('/cloudsearch', { params }),
+  const [cloudRes, extraRes] = await Promise.all([
+    request.get<any>('/cloudsearch', { params }).catch((error) => {
+      console.warn('云搜索失败，尝试用补搜结果兜底:', error);
+      return null;
+    }),
     wantBackfill
       ? request
           .get<any>('/search/artist-songs', {
@@ -81,12 +84,21 @@ export const getSearch = async (params: IParams) => {
           })
       : Promise.resolve(null)
   ]);
+  // 主搜索偶尔会被网易云限流/风控返回空或报错：用补搜结果构造可渲染的结果，避免整页空白
+  const res: any = cloudRes || { data: { code: 200, result: { songs: [], songCount: 0 } } };
 
   if (wantBackfill && extraRes) {
     const extraSongs = extraRes?.data?.result?.songs;
-    const result = res?.data?.result;
-    if (Array.isArray(extraSongs) && extraSongs.length && result) {
-      const base: any[] = Array.isArray(result.songs) ? result.songs : [];
+    if (Array.isArray(extraSongs) && extraSongs.length) {
+      if (!res.data) res.data = {};
+      if (!res.data.result) res.data.result = { songs: [], songCount: 0 };
+      if (!Array.isArray(res.data.result.songs)) res.data.result.songs = [];
+      if (res.data.code !== 200) {
+        res.data.code = 200;
+        delete res.data.message;
+      }
+      const result = res.data.result;
+      const base: any[] = result.songs;
       const seen = new Set(base.map((s: any) => s.id));
       const fresh = extraSongs.filter((s: any) => s && s.id && !seen.has(s.id));
       if (fresh.length) {
