@@ -49,9 +49,11 @@ export const neteaseProvider: MusicSourceProvider = {
     const res = await getMusicUrl(song.id as number, Boolean(options?.isDownload));
     const detail = res?.data?.data?.[0];
     if (!detail?.url || detail.freeTrialInfo) return null;
+    // fuller：服务端在解灰时找到了同一首歌的更长版本（完整版），告诉校验器放宽时长比对
     return toMediaSource(detail.url, {
       format: detail.type,
-      br: detail.br ? Number(detail.br) * 1000 : undefined
+      br: detail.br ? Number(detail.br) * 1000 : undefined,
+      ...(detail.fuller === true ? { fuller: true } : {})
     });
   }
 };

@@ -61,7 +61,9 @@ export const getMusicUrl = async (id: number, isDownloaded: boolean = false) => 
       encodeType: settingStore.setData.musicQuality == 'lossless' ? 'aac' : 'flac',
       // 网易云内置 API 默认走 eapi + PC 指纹，播放地址 v1 接口会返回
       // -460「网络环境存在风险」；显式改走 weapi 才能拿到可播放直链。
-      crypto: 'weapi'
+      crypto: 'weapi',
+      // 告诉服务端前端支持 fuller（完整版）标记：网易云只有剪辑版时会优先给同歌手的完整版
+      fuller: 1
     }
   });
 };

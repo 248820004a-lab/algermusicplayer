@@ -140,6 +140,17 @@ const verifyMedia = async (
     return { media };
   }
 
+  // 服务端标记的完整版（fuller）：网易云只有剪辑/单曲版（如王十三 1:26），完整版 1:57 来自别处；
+  // 只接受“比标注更长且不超过 +90 秒”的版本，避免错歌混进来
+  if (
+    media.fuller === true &&
+    Number.isFinite(actualSeconds) &&
+    actualSeconds > expectedSeconds &&
+    actualSeconds - expectedSeconds <= 90
+  ) {
+    return { media };
+  }
+
   if (!isSongDurationMatched(actualSeconds, expectedSeconds)) {
     console.warn(
       `[resolver] 时长对不上，已拒绝: 实际 ${actualSeconds.toFixed(1)}s / 应为 ${expectedSeconds.toFixed(1)}s`,
