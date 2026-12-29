@@ -661,10 +661,24 @@ const loadSongs = async () => {
     if (!rawSongs.length) rawSongs = res.data.songs;
 
     if (rawSongs.length) {
+      // 详情接口返回的字段偶尔不完整（缺 al.picUrl / ar），用 artist/songs 的原始数据补齐
+      const baseMap = new Map<number, any>(
+        ((res.data.songs as any[]) || []).map((s: any) => [s.id, s])
+      );
+      rawSongs = rawSongs.map((item: any) => {
+        const base = baseMap.get(item.id);
+        if (!base) return item;
+        return {
+          ...base,
+          ...item,
+          al: item.al && item.al.picUrl ? item.al : base.al || item.al,
+          ar: item.ar && item.ar.length ? item.ar : base.ar || item.ar
+        };
+      });
       const newSongs = rawSongs.map((item) => {
         return {
           ...item,
-          picUrl: item.al?.picUrl,
+          picUrl: item.al?.picUrl || item.picUrl,
           song: {
             artists: item.ar,
             name: item.name,
@@ -1048,9 +1062,16 @@ const formatSong = (item: any) => {
   if (!item) {
     return null;
   }
+  const artists = item.ar || item.artists || item.song?.artists || [];
   return {
     ...item,
-    picUrl: item.al?.picUrl || item.picUrl
+    picUrl: item.al?.picUrl || item.picUrl || '',
+    song: {
+      ...(item.song || {}),
+      artists,
+      name: item.name,
+      id: item.id
+    }
   };
 };
 </script>
