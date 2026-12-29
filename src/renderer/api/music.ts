@@ -73,15 +73,20 @@ export const getMusicDetail = (ids: Array<number>) => {
   return request.get('/song/detail', { params: { ids: ids.join(',') } });
 };
 
+// 这些曲目的歌词曾被旧缓存（残缺版）写入过 IndexedDB，需跳过旧缓存强制拉新
+const SKIP_LYRIC_CACHE_IDS = new Set<number>([2138137839]);
+
 // 根据音乐Id获取音乐歌词
 export const getMusicLrc = async (id: number): Promise<{ data: ILyric }> => {
   const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000; // 10天的毫秒数
 
   try {
-    // 尝试获取缓存的歌词
-    const cachedLyric = await getData('music_lyric', id);
-    if (cachedLyric?.createTime && Date.now() - cachedLyric.createTime < TEN_DAYS_MS) {
-      return { ...cachedLyric, data: cachedLyric.data };
+    // 尝试获取缓存的歌词（需要强制刷新的曲目跳过旧缓存）
+    if (!SKIP_LYRIC_CACHE_IDS.has(Number(id))) {
+      const cachedLyric = await getData('music_lyric', id);
+      if (cachedLyric?.createTime && Date.now() - cachedLyric.createTime < TEN_DAYS_MS) {
+        return { ...cachedLyric, data: cachedLyric.data };
+      }
     }
 
     // 获取新的歌词数据
