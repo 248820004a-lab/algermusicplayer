@@ -157,9 +157,8 @@ export default {
       // 其余请求交给静态资源（Workers Assets + SPA fallback）
       return env.ASSETS.fetch(request);
     }
-    if (request.method === 'GET' && url.pathname === '/api/search/artist-songs') {
-      return handleArtistSongsWithQq(url);
-    }
+    // 搜索召回（酷狗/QQ 发现 + 网易云映射）已由后端 /search/artist-songs 直接完成，
+    // 这里不再拦截，统一走后端代理。
 
     const rule = request.method === 'GET' ? cacheRuleFor(url.pathname) : null;
     const cacheable = !!(rule && !url.searchParams.has('cookie') && !request.headers.get('authorization'));
