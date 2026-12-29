@@ -16,6 +16,11 @@ export const getArtistTopSongs = (params) => {
   });
 };
 
+// 歌手页搜索兜底：最热列表里翻不到的新歌/冷门歌，用全局多源召回再按歌手名筛一遍
+export const searchArtistSongsFallback = (keywords: string, limit: number = 8) => {
+  return request.get<any>('/search/artist-songs', { params: { keywords, limit } });
+};
+
 // 获取歌手专辑
 export const getArtistAlbums = (params) => {
   return request.get('/artist/album', { params });

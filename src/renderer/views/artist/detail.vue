@@ -461,7 +461,12 @@ import {
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
-import { getArtistAlbums, getArtistDetail, getArtistTopSongs } from '@/api/artist';
+import {
+  getArtistAlbums,
+  getArtistDetail,
+  getArtistTopSongs,
+  searchArtistSongsFallback
+} from '@/api/artist';
 import { getMusicDetail } from '@/api/music';
 import { navigateToMusicList } from '@/components/common/MusicListNavigator';
 import PlayBottom from '@/components/common/PlayBottom.vue';
@@ -714,6 +719,43 @@ const expandSearchResults = async () => {
   }
 };
 
+// 歌手最热列表（artist/songs?order=hot）不包含新专辑/冷门歌（例如周杰伦《西西里》），
+// 搜索时再按「关键词」走一次全局多源召回（酷狗发现 + 网易云映射），把该歌手的歌补进列表
+let artistSearchSeq = 0;
+const appendGlobalSearchMatches = async (kw: string) => {
+  const artistName = (artistInfo.value?.name || '').trim();
+  if (!kw || !artistName) return;
+  const seq = ++artistSearchSeq;
+  try {
+    let res = await searchArtistSongsFallback(`${artistName} ${kw}`, 10);
+    let list = res?.data?.result?.songs || [];
+    if (!list.length) {
+      res = await searchArtistSongsFallback(kw, 10);
+      list = res?.data?.result?.songs || [];
+    }
+    if (seq !== artistSearchSeq || !Array.isArray(list) || !list.length) return;
+    const artistLower = artistName.toLowerCase();
+    const existing = new Set(songs.value.map((s: any) => s.id));
+    const toAdd = list
+      .filter((s: any) => {
+        if (!s || !s.id || existing.has(s.id)) return false;
+        const ars = s.ar || s.artists || [];
+        return ars.some((a: any) => {
+          const n = String(a?.name || '').toLowerCase();
+          return n && (n.includes(artistLower) || artistLower.includes(n));
+        });
+      })
+      .map((item: any) => ({
+        ...item,
+        picUrl: item.al?.picUrl || item.picUrl,
+        song: { artists: item.ar, name: item.name, id: item.id }
+      }));
+    if (toAdd.length) songs.value = [...toAdd, ...songs.value];
+  } catch (error) {
+    console.warn('歌手页搜索全局召回失败:', error);
+  }
+};
+
 // 加载专辑
 const loadAlbums = async () => {
   if (!artistId.value || !albumPage.value.hasMore || albumLoading.value) return;
@@ -930,6 +972,7 @@ watch(searchKeyword, (val) => {
   });
   if (val && val.trim()) {
     expandSearchResults();
+    if (val.trim().length >= 2) appendGlobalSearchMatches(val.trim());
   }
 });
 
