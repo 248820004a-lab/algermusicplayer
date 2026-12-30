@@ -534,6 +534,9 @@ const touchStartY = ref(0);
 const lastScrollTop = ref(0);
 const autoScrollTimer = ref<number | null>(null);
 const isSongChanging = ref(false);
+// 防止同一行被多个 watcher 重复发起 smooth 滚动（重复打断动画会产生抖动）
+let lastAutoScrollKey = '';
+let lastAutoScrollAt = 0;
 
 // 横屏检测相关
 const { width, height } = useWindowSize();
@@ -620,6 +623,20 @@ const scrollToCurrentLyric = (immediate = false, customScrollerRef?: HTMLElement
       containerRect.height / 2 +
       lineRect.height / 2;
 
+    // 目标与当前位置基本一致，或同一行在 350ms 内已发起过滚动，则不再重复触发
+    const scrollKey = `${prefix}-${nowIndex.value}`;
+    const nowMs = performance.now();
+    if (
+      !immediate &&
+      scrollKey === lastAutoScrollKey &&
+      nowMs - lastAutoScrollAt < 350
+    ) {
+      return;
+    }
+    if (Math.abs(scrollerRef.scrollTop - scrollTop) < 2) return;
+
+    lastAutoScrollKey = scrollKey;
+    lastAutoScrollAt = nowMs;
     console.log(`滚动到歌词 #${nowIndex.value}, 位置: ${scrollTop}px`);
 
     scrollerRef.scrollTo({
@@ -663,20 +680,9 @@ watch(showFullLyrics, (newVal) => {
   }
 });
 
-// 监听音乐播放时间变化，触发歌词滚动更新
-watch(nowTime, () => {
-  // 只有当系统不是由于用户手动拖动进度条而更新时间时才触发滚动
-  if (!isThumbDragging.value && !isTouchScrolling.value) {
-    // 在竖屏全屏歌词模式下滚动
-    if (showFullLyrics.value) {
-      scrollToCurrentLyric(false);
-    }
-    // 在横屏模式下滚动
-    else if (isLandscape.value) {
-      scrollToCurrentLyric(false, landscapeLyricsRef.value);
-    }
-  }
-});
+// 注意：不要在 nowTime 的 watcher 里调用 smooth 滚动。nowTime 每 50ms 更新一次，
+// 反复发起 scrollTo({behavior:'smooth'}) 会不断打断上一段平滑动画，
+// 表现为换行动画缓慢且伴随频繁小抖动；行切换只需由上面的 watch(nowIndex) 触发一次。
 
 // 处理滚动事件
 const handleScroll = () => {
@@ -1489,9 +1495,8 @@ const getWordStyle = (lineIndex: number, _wordIndex: number, word: any) => {
         }
 
         // 歌词滚动区域
-        .landscape-lyrics-scroller {
+          .landscape-lyrics-scroller {
           @apply h-full w-full overflow-y-auto pt-24 pb-24;
-          scroll-behavior: smooth;
           -webkit-overflow-scrolling: touch;
           mask-image: linear-gradient(
             to bottom,
@@ -1892,7 +1897,6 @@ const getWordStyle = (lineIndex: number, _wordIndex: number, word: any) => {
 
   .lyrics-scroller {
     @apply flex-1 overflow-y-auto px-4;
-    scroll-behavior: smooth;
     -webkit-overflow-scrolling: touch;
     mask-image: linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%);
     -webkit-mask-image: linear-gradient(
