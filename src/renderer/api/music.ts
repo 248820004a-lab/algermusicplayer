@@ -75,24 +75,43 @@ export const getMusicDetail = (ids: Array<number>) => {
 
 // 这些曲目的歌词曾被旧缓存（残缺版）写入过 IndexedDB，需跳过旧缓存强制拉新
 const SKIP_LYRIC_CACHE_IDS = new Set<number>([2138137839]);
+// 酷我外源歌曲的伪 id 区间（990000000000+）：歌词按歌名/歌手/时长走酷狗取，不写旧缓存
+const isExternalSongId = (id: number) => Number.isFinite(id) && id >= 990000000000;
 
 // 根据音乐Id获取音乐歌词
-export const getMusicLrc = async (id: number): Promise<{ data: ILyric }> => {
+export const getMusicLrc = async (id: number, playMusicUrl?: string): Promise<{ data: ILyric }> => {
   const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000; // 10天的毫秒数
+  const external = isExternalSongId(Number(id));
 
   try {
     // 尝试获取缓存的歌词（需要强制刷新的曲目跳过旧缓存）
-    if (!SKIP_LYRIC_CACHE_IDS.has(Number(id))) {
+    if (!external && !SKIP_LYRIC_CACHE_IDS.has(Number(id))) {
       const cachedLyric = await getData('music_lyric', id);
       if (cachedLyric?.createTime && Date.now() - cachedLyric.createTime < TEN_DAYS_MS) {
         return { ...cachedLyric, data: cachedLyric.data };
       }
     }
 
-    // 获取新的歌词数据
-    const res = await request.get<ILyric>('/lyric/new', { params: { id } });
+    // 外源歌曲：从播放地址里带上 name/artist/dur，服务端据此去酷狗取歌词
+    const params: Record<string, any> = { id };
+    if (external && playMusicUrl) {
+      try {
+        const u = new URL(playMusicUrl, window.location.origin);
+        const name = u.searchParams.get('name');
+        const artist = u.searchParams.get('artist');
+        const dur = u.searchParams.get('dur');
+        if (name) params.name = name;
+        if (artist) params.artist = artist;
+        if (dur) params.dur = dur;
+      } catch {
+        /* ignore */
+      }
+    }
 
-    if (res?.data) {
+    // 获取新的歌词数据
+    const res = await request.get<ILyric>('/lyric/new', { params });
+
+    if (res?.data && !external) {
       try {
         // 歌词面板和预加载可能并发请求同一首歌，使用 put 避免重复主键。
         await saveData('music_lyric', { id, data: res.data, createTime: Date.now() });

@@ -171,7 +171,7 @@ export const loadLrc = (id: string | number, playMusicUrl?: string): Promise<ILy
   const cached = lyricRequests.get(key);
   if (cached) return cached;
 
-  const request = fetchLrc(numericId, localUrl).catch((error) => {
+  const request = fetchLrc(numericId, localUrl, playMusicUrl).catch((error) => {
     if (lyricRequests.get(key) === request) lyricRequests.delete(key);
     console.error('Error loading lyrics:', error);
     return { lrcTimeArray: [], lrcArray: [], hasWordByWord: false };
@@ -183,7 +183,7 @@ export const loadLrc = (id: string | number, playMusicUrl?: string): Promise<ILy
   return request;
 };
 
-async function fetchLrc(numericId: number, localUrl?: string): Promise<ILyric> {
+async function fetchLrc(numericId: number, localUrl?: string, playMusicUrl?: string): Promise<ILyric> {
   let lyricData: unknown;
   if (localUrl) {
     let filePath = decodeURIComponent(localUrl.replace('local:///', ''));
@@ -211,7 +211,7 @@ async function fetchLrc(numericId: number, localUrl?: string): Promise<ILyric> {
   }
 
   if (!lyricData) {
-    const { data } = await getMusicLrc(numericId);
+    const { data } = await getMusicLrc(numericId, playMusicUrl);
     lyricData = data;
 
     if (isElectron && lyricData) {
