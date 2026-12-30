@@ -12,12 +12,22 @@ interface CustomAxiosRequestConfig extends InternalAxiosRequestConfig {
   noRetry?: boolean;
 }
 
-const baseURL = window.electron
-  ? `http://127.0.0.1:${setData?.musicApiPort}`
-  : import.meta.env.VITE_API || '/api';
+// Web 端直连 API 后端，避开 Cloudflare 海外边缘 /api/* 的二次转发（实测可省 0.5~2s/次）。
+// 若直连被网络阻断，会在响应拦截器里自动回退为同源 /api 代理。
+const DIRECT_API_ORIGIN = 'https://netease-music-api-v2.app.workbuddy.host';
+const DIRECT_SHARECODE = '6F6ZGMO3GM';
+let fallbackToSameOriginProxy = false;
+
+const isDirectBackend = () =>
+  !window.electron && !import.meta.env.VITE_API && !fallbackToSameOriginProxy;
+
+const getBaseURL = () =>
+  window.electron
+    ? `http://127.0.0.1:${setData?.musicApiPort}`
+    : import.meta.env.VITE_API || (fallbackToSameOriginProxy ? '/api' : DIRECT_API_ORIGIN);
 
 const request = axios.create({
-  baseURL,
+  baseURL: getBaseURL(),
   timeout: 30000,
   withCredentials: true
 });
@@ -31,9 +41,14 @@ const RETRY_DELAY = 500;
 request.interceptors.request.use(
   (config: CustomAxiosRequestConfig) => {
     setData = getSetData();
-    config.baseURL = window.electron
-      ? `http://127.0.0.1:${setData?.musicApiPort}`
-      : import.meta.env.VITE_API || '/api';
+    config.baseURL = getBaseURL();
+    const direct = isDirectBackend();
+    // 直连后端时无需带浏览器 Cookie（登录态通过 cookie 参数传递），
+    // 避免触发 credentialed CORS 预检；网关鉴权用 sharecode。
+    config.withCredentials = !direct;
+    if (direct) {
+      config.params = { ...config.params, sharecode: DIRECT_SHARECODE };
+    }
     // 只在retryCount未定义时初始化为0
     if (config.retryCount === undefined) {
       config.retryCount = 0;
@@ -96,6 +111,15 @@ request.interceptors.response.use(
       userStore.handleLogout();
       console.log('301 状态码：登录态已失效，已清除登录信息，不再重试');
       return Promise.reject(error);
+    }
+
+    // 直连后端若被当前网络阻断（DNS/TLS/CORS 失败），自动切回同源 /api Worker 代理
+    if (!error.response && isDirectBackend()) {
+      fallbackToSameOriginProxy = true;
+      config.baseURL = '/api';
+      config.withCredentials = true;
+      if (config.params) delete config.params.sharecode;
+      return request(config);
     }
 
     // 检查是否还可以重试

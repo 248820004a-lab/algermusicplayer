@@ -28,6 +28,12 @@
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     
+    <!-- 提前建立 API 后端与音乐 CDN 连接，减少首曲解析/起播往返 -->
+    <link rel="preconnect" href="https://netease-music-api-v2.app.workbuddy.host" />
+    <link rel="dns-prefetch" href="https://netease-music-api-v2.app.workbuddy.host" />
+    <link rel="dns-prefetch" href="https://m8.music.126.net" />
+    <link rel="dns-prefetch" href="https://m7.music.126.net" />
+
     <!-- 资源预加载 -->
     <link rel="preload" href="./assets/icon/iconfont.css" as="style" />
     <link rel="preload" href="./assets/css/base.css" as="style" />

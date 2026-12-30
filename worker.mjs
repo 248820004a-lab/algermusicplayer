@@ -155,7 +155,19 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) {
       // 其余请求交给静态资源（Workers Assets + SPA fallback）
-      return env.ASSETS.fetch(request);
+      const assetResponse = await env.ASSETS.fetch(request);
+      // Vite 产物带内容哈希，文件名不变即内容不变：允许浏览器/CDN 长期缓存，
+      // 复访无需每次都回源到海外边缘（默认 must-revalidate 会多一次跨洋往返）。
+      if (url.pathname.startsWith('/assets/') && assetResponse.ok) {
+        const headers = new Headers(assetResponse.headers);
+        headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+        return new Response(assetResponse.body, {
+          status: assetResponse.status,
+          statusText: assetResponse.statusText,
+          headers
+        });
+      }
+      return assetResponse;
     }
     // 搜索召回（酷狗/QQ 发现 + 网易云映射）已由后端 /search/artist-songs 直接完成，
     // 这里不再拦截，统一走后端代理。
