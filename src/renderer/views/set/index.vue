@@ -8,7 +8,9 @@
         {{ t('common.settings') }}
       </h1>
 
-      <n-scrollbar x-scrollable class="w-full">
+      <!-- 用原生横向滚动替代 n-scrollbar x-scrollable：后者的横向滚动条会被撑到标签下方约 50px，
+           在手机端看起来像“小黑条跑到屏幕中间”。移动端直接左右滑动标签即可，隐藏滚动条。 -->
+      <div class="w-full overflow-x-auto set-tab-scroll">
         <div class="flex items-center pl-2 pb-2 whitespace-nowrap">
           <div
             v-for="section in navSections"
@@ -24,7 +26,7 @@
             {{ section.title }}
           </div>
         </div>
-      </n-scrollbar>
+      </div>
     </div>
 
     <!-- 内容区域 -->
@@ -181,6 +183,15 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.set-tab-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.set-tab-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 :deep(.n-select .n-base-selection) {
   border-radius: 10px;
 }
