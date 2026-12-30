@@ -99,16 +99,30 @@ export const getSearch = async (params: IParams) => {
       }
       const result = res.data.result;
       const base: any[] = result.songs;
-      const seen = new Set(base.map((s: any) => s.id));
-      const fresh = extraSongs.filter((s: any) => s && s.id && !seen.has(s.id));
-      if (fresh.length) {
-        const pageSize = params.limit || 30;
-        // 第一页是满页时保持总数不变，避免打乱上层「songs.length === pageSize 即还有下一页」的判定
-        const merged =
-          base.length >= pageSize ? [...fresh, ...base].slice(0, base.length) : [...fresh, ...base];
-        result.songs = merged;
-        result.songCount = (Number(result.songCount) || base.length) + (merged.length - base.length);
+      // 按歌手曲库/多源召回的顺序排在前（原版优先，Live/翻唱/其他版本跟后），
+      // 再补上主搜索里剩下的结果；避免只把新出现的 Live 版顶到原版前面
+      const baseById = new Map<number, any>();
+      for (const s of base) if (s && s.id) baseById.set(Number(s.id), s);
+      const extraIds = new Set<number>();
+      const ordered: any[] = [];
+      for (const ex of extraSongs) {
+        if (!ex || !ex.id) continue;
+        const id = Number(ex.id);
+        if (extraIds.has(id)) continue;
+        extraIds.add(id);
+        ordered.push(baseById.get(id) || ex);
       }
+      for (const s of base) {
+        if (!s || !s.id) continue;
+        if (extraIds.has(Number(s.id))) continue;
+        ordered.push(s);
+      }
+      const pageSize = params.limit || 30;
+      // 第一页是满页时保持总数不变，避免打乱上层「songs.length === pageSize 即还有下一页」的判定
+      const merged = base.length >= pageSize ? ordered.slice(0, base.length) : ordered;
+      result.songs = merged;
+      result.songCount =
+        (Number(result.songCount) || base.length) + Math.max(0, merged.length - base.length);
     }
   }
 
