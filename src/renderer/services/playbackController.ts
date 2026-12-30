@@ -26,6 +26,25 @@ const { message } = createDiscreteApi(['message']);
 let reparseGeneration = 0;
 
 /**
+ * 规避部分手机自带浏览器的「网页视频历史进度」自动续播：
+ * OPPO/一加 HeyTap 浏览器等会把网页媒体的播放进度按页面 URL（及媒体 URL）记入
+ * WebVideoHistoryController，并在同一页面播放新媒体时自动 seek 到旧进度
+ * （提示“已为你切换到历史进度”）。本项目是 SPA、切歌不换页，因此每首新歌都会被
+ * 误判为“续播上一首”。在切歌时用 replaceState 给页面 URL 换个只含时间戳的参数，
+ * 让浏览器认为这是一张新页面，从而不会命中旧的历史进度记录。
+ * replaceState 只改 hash 之前的 search，不触发路由跳转，也不产生额外历史栈条目。
+ */
+const bustBrowserMediaHistoryUrl = (): void => {
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.set('_m', `${Date.now()}${Math.random().toString(36).slice(2, 6)}`);
+    window.history.replaceState(window.history.state, '', u.toString());
+  } catch {
+    /* ignore */
+  }
+};
+
+/**
  * 获取当前 generation（用于外部检查）
  */
 export const getCurrentGeneration = (): number => playbackRequestManager.getGeneration();
@@ -157,6 +176,7 @@ export const playTrack = async (
   options: PlaybackOptions = {}
 ): Promise<boolean> => {
   if (!music?.id) return false;
+  bustBrowserMediaHistoryUrl();
   const requestId = playbackRequestManager.createRequest(music);
   const gen = getCurrentGeneration();
   const playerCore = await getPlayerCoreStore();
