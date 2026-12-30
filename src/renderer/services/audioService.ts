@@ -27,6 +27,29 @@ const bustBrowserMediaHistoryUrl = (): void => {
   }
 };
 
+const isHeyTapBrowser = (): boolean =>
+  typeof navigator !== 'undefined' && /HeyTapBrowser/i.test(navigator.userAgent || '');
+
+// 同一音频的 Blob 缓存（按 URL 缓存，避免切歌来回时重复下载；每次播放仍生成全新 blob: URL）
+const heyTapBlobCache = new Map<string, Blob>();
+const HEYTAP_BLOB_CACHE_MAX_BYTES = 60 * 1024 * 1024;
+
+const cacheHeyTapBlob = (url: string, blob: Blob): void => {
+  let total = blob.size;
+  for (const [k, v] of heyTapBlobCache) {
+    if (k !== url) total += v.size;
+  }
+  while (total > HEYTAP_BLOB_CACHE_MAX_BYTES && heyTapBlobCache.size > 0) {
+    const oldest = heyTapBlobCache.keys().next().value;
+    if (oldest === undefined) break;
+    const removed = heyTapBlobCache.get(oldest);
+    heyTapBlobCache.delete(oldest);
+    if (removed) total -= removed.size;
+  }
+  heyTapBlobCache.delete(url);
+  heyTapBlobCache.set(url, blob);
+};
+
 class AudioService {
   private audio: HTMLAudioElement;
   private currentTrack: SongResult | null = null;
@@ -51,6 +74,7 @@ class AudioService {
   // 取消整轮加载（包括重试等待），并结算旧 Promise，防止旧歌曲抢回共享 audio。
   private pendingLoadCleanup: (() => void) | null = null;
   private pendingLoadSeekTime: number | undefined;
+  private currentObjectUrl: string | null = null;
 
   // 部分国产手机自带浏览器（如 OPPO/一加「HeyTap 浏览器」的网页视频模块）会记住页面的
   // “历史进度”，并在页面内媒体开始播放时自动 seek 到该位置（提示“已为你切换到历史进度”）。
@@ -480,6 +504,47 @@ class AudioService {
 
   // ==================== Playback Control ====================
 
+  /** 释放上一次播放创建的 blob: URL */
+  private releaseObjectUrl(): void {
+    if (this.currentObjectUrl) {
+      try {
+        URL.revokeObjectURL(this.currentObjectUrl);
+      } catch {
+        /* ignore */
+      }
+      this.currentObjectUrl = null;
+    }
+  }
+
+  /**
+   * OPPO/一加 HeyTap 浏览器的 WebVideoHistoryController 会保存一份全局「历史进度」，
+   * 每次起播网络音频时强行 seek 到该位置（弹「已为你切换到历史进度」），且会忽略网页侧
+   * 的 currentTime 修正。实测唯一能从页面侧规避的办法是把音频取成 Blob，用每次全新的
+   * blob: URL 播放——浏览器无法把 blob URL 匹配到任何历史进度记录，必定从 0 秒起播。
+   * 其他浏览器保持直连，不引入额外下载与内存开销。
+   */
+  private async resolvePlayableUrl(url: string): Promise<string> {
+    if (!isHeyTapBrowser() || !/^https?:\/\//i.test(url)) {
+      return normalizeMediaUrl(url) || url;
+    }
+    const cached = heyTapBlobCache.get(url);
+    if (cached) return URL.createObjectURL(cached);
+    try {
+      const resp = await fetch(url, {
+        mode: 'cors',
+        credentials: 'omit',
+        signal: AbortSignal.timeout(20000)
+      });
+      if (!resp.ok) throw new Error(`fetch audio failed: ${resp.status}`);
+      const blob = await resp.blob();
+      cacheHeyTapBlob(url, blob);
+      return URL.createObjectURL(blob);
+    } catch (err) {
+      console.warn('[audioService] HeyTap Blob 预取失败，回退直连 URL', err);
+      return normalizeMediaUrl(url) || url;
+    }
+  }
+
   public play(
     url: string,
     track: SongResult,
@@ -632,12 +697,15 @@ class AudioService {
         this.audio.addEventListener('error', onError, { once: true });
 
         // Change source and load
-        try {
-          this.audio.src = normalizeMediaUrl(url);
-          this.audio.load();
-        } catch (error) {
-          failLoad(error as Error);
-        }
+        void this.resolvePlayableUrl(url)
+          .then((playable) => {
+            if (settled) return;
+            this.releaseObjectUrl();
+            if (playable.startsWith('blob:')) this.currentObjectUrl = playable;
+            this.audio.src = playable;
+            this.audio.load();
+          })
+          .catch((error) => failLoad(error as Error));
       };
 
       tryPlay();
@@ -707,6 +775,7 @@ class AudioService {
   public stop() {
     this.forceResetOperationLock();
     this.resumeGuard = null;
+    this.releaseObjectUrl();
     // 移除尚未结算的加载监听器，避免 stop 后旧的 canplay/error 仍触发过期回调
     if (this.pendingLoadCleanup) {
       this.pendingLoadCleanup();
