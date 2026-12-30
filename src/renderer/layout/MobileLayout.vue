@@ -34,6 +34,7 @@ import { useRoute } from 'vue-router';
 
 import homeRouter from '@/router/home';
 import otherRouter from '@/router/other';
+import { isElectron } from '@/utils';
 import { useMenuStore } from '@/store/modules/menu';
 import { usePlayerStore } from '@/store/modules/player';
 
@@ -61,6 +62,10 @@ const isPlay = computed(() => playerStore.playMusic && playerStore.playMusic.id)
 
 // 是否显示底部菜单
 const shouldShowBottomMenu = computed(() => {
+  // 手机浏览器里 100vh 常把站点底部菜单顶到浏览器工具栏下方（看不见），
+  // 却仍让播放条为它预留 66px，导致主页播放条比搜索页高一截。
+  // Web 端统一不显示站点底部菜单，播放条贴近底部，行为与搜索页一致。
+  if (!isElectron) return false;
   const menuPaths = menuStore.menus.map((item: any) => item.path);
   return menuPaths.includes(route.path) && !playerStore.musicFull;
 });
