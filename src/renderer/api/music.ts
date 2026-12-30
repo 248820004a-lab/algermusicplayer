@@ -82,7 +82,8 @@ export const getMusicUrl = async (id: number, isDownloaded: boolean = false) => 
       lastErr = error;
     }
     if (attempt < 2) {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      // 第一次等 1.2s（服务端后台匹配通常已完成并写入缓存），第二次多等一会
+      await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 1200 : 3000));
     }
   }
   if (lastRes) return lastRes;
