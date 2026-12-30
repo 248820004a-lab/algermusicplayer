@@ -15,6 +15,9 @@ interface IParams {
 const reRankCharsRe = /[\s\-_/·.,，。!?！？:：'"“”‘’()（）[\]【】]+/g;
 const normalize = (v: unknown) => String(v ?? '').toLowerCase().replace(reRankCharsRe, '');
 const PARTIAL_NAME_RE = /片段|試聽|试听|截取|preview|sample/i;
+// 关键词没提到的改版标记：这类「李玉刚-清明上河图(Remix)」上传条目即使关键词覆盖高也要降权，避免顶掉原版
+const VARIANT_WORD_RE =
+  /(remix|mix|dj|弹鼓|弹跳|热播|运动版|串烧|翻唱|翻自|cover|live|现场|伴奏|纯音乐|钢琴|吉他|二胡|古筝|笛|箫|口哨|铃声|加速|降调|升调|0\.8)/gi;
 
 const keywordBigrams = (text: string) => {
   const set = new Set<string>();
@@ -33,23 +36,29 @@ const rankByKeywordCoverage = <T extends Record<string, any>>(songs: T[], keywor
   const grams = [...keywordBigrams(kw)];
   if (!grams.length) return songs;
 
+  const kwLower = String(keyword || '').toLowerCase();
   const score = (song: T) => {
-    const hay = normalize(
-      [
-        song.name,
-        song.al?.name,
-        song.album?.name,
-        ...(song.ar || song.artists || []).map((a: any) => a?.name),
-        ...(song.alia || []),
-        ...(song.tns || [])
-      ]
-        .filter(Boolean)
-        .join(' ')
-    );
+    // 每个字段单独归一化，bigram 只在同一字段内匹配：
+    // 避免「歌名结尾 + 专辑开头」跨字段拼出关键词里没有的 bigram（例如 pirate 上传把歌手名写进歌名）
+    const fields = [
+      song.name,
+      song.al?.name,
+      song.album?.name,
+      ...(song.alia || []),
+      ...(song.tns || []),
+      ...(song.ar || song.artists || []).map((a: any) => a?.name)
+    ]
+      .map((v) => normalize(v))
+      .filter(Boolean);
     let hit = 0;
-    for (const g of grams) if (hay.includes(g)) hit++;
+    for (const g of grams) if (fields.some((f) => f.includes(g))) hit++;
     let s = hit / grams.length;
     if (PARTIAL_NAME_RE.test(String(song.name || ''))) s -= 0.05;
+    const nameText = String(song.name || '').toLowerCase();
+    const variants = nameText.match(VARIANT_WORD_RE) || [];
+    for (const v of new Set(variants.map((x) => x.toLowerCase()))) {
+      if (!kwLower.includes(v)) s -= 0.12;
+    }
     return s;
   };
 
@@ -87,6 +96,16 @@ export const getSearch = async (params: IParams) => {
   // 主搜索偶尔会被网易云限流/风控返回空或报错：用补搜结果构造可渲染的结果，避免整页空白
   const res: any = cloudRes || { data: { code: 200, result: { songs: [], songCount: 0 } } };
 
+  // 单曲搜索第一页：先对云搜索原始结果按关键词覆盖度重排（版本词/原唱优先）
+  // 注意要在合并补搜结果之前做：歌手曲库/多源召回返回的原唱排在前面，不能再被重排顶掉
+  // （如搜「清明上河图 李玉刚」时，云搜索把原版埋在 70 名之后，重排会把网友 Remix 上传顶到原版前）
+  if (wantBackfill && params.keywords) {
+    const result = res?.data?.result;
+    if (result && Array.isArray(result.songs) && result.songs.length > 1) {
+      result.songs = rankByKeywordCoverage(result.songs, params.keywords);
+    }
+  }
+
   if (wantBackfill && extraRes) {
     const extraSongs = extraRes?.data?.result?.songs;
     if (Array.isArray(extraSongs) && extraSongs.length) {
@@ -123,14 +142,6 @@ export const getSearch = async (params: IParams) => {
       result.songs = merged;
       result.songCount =
         (Number(result.songCount) || base.length) + Math.max(0, merged.length - base.length);
-    }
-  }
-
-  // 单曲搜索第一页：按关键词覆盖度重排（版本词限定如「粤语版」等，避免被埋到第二页）
-  if (wantBackfill && params.keywords) {
-    const result = res?.data?.result;
-    if (result && Array.isArray(result.songs) && result.songs.length > 1) {
-      result.songs = rankByKeywordCoverage(result.songs, params.keywords);
     }
   }
 
