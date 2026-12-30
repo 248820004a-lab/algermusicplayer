@@ -23,19 +23,46 @@ export function setLocalStorageItem<T>(key: string, value: T): void {
   }
 }
 
-export function readPlaybackProgress(songId: SongResult['id']): number {
+export function readPlaybackProgress(
+  songId: SongResult['id'],
+  durationSeconds?: number
+): number {
   const saved = getLocalStorageItem<{ songId?: SongResult['id']; progress?: number }>(
     'playProgress',
     {}
   );
-  return saved?.songId === songId && Number.isFinite(saved.progress) && saved.progress! >= 0
-    ? saved.progress!
-    : 0;
+  if (saved?.songId !== songId || !Number.isFinite(saved.progress) || saved.progress! < 0) {
+    return 0;
+  }
+  const progress = saved.progress!;
+  // 已播到结尾（或只剩最后约 2 秒）视为播放完毕：再次点击应从 0 秒重播，
+  // 而不是读出一个等于总时长的旧进度导致刚起播就秒结束/跳下一首。
+  if (
+    Number.isFinite(durationSeconds) &&
+    durationSeconds! > 10 &&
+    progress >= durationSeconds! - 2
+  ) {
+    return 0;
+  }
+  return progress;
 }
 
 export function savePlaybackProgress(songId: SongResult['id'], progress: number): void {
   if (!songId || !Number.isFinite(progress) || progress < 0) return;
   setLocalStorageItem('playProgress', { songId, progress });
+}
+
+/** 歌曲自然播完时清掉已记录的末尾进度，避免下次点它时从末尾继续 */
+export function clearPlaybackProgress(songId: SongResult['id']): void {
+  if (!songId) return;
+  const saved = getLocalStorageItem<{ songId?: SongResult['id'] }>('playProgress', {});
+  if (saved?.songId === songId) {
+    try {
+      localStorage.removeItem('playProgress');
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 /**

@@ -21,6 +21,13 @@ import { getImgUrl } from '@/utils';
 import { getImageLinearBackground } from '@/utils/linearColor';
 import { readPlaybackProgress } from '@/utils/playerUtils';
 
+/** 取歌曲时长（秒），dt/duration 通常为毫秒 */
+const songDurationSeconds = (song: SongResult | undefined | null): number => {
+  const raw = Number(song?.dt ?? song?.duration ?? 0);
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  return raw > 1000 ? raw / 1000 : raw;
+};
+
 const { message } = createDiscreteApi(['message']);
 
 let reparseGeneration = 0;
@@ -299,7 +306,7 @@ export const resumeCurrentSong = async (): Promise<boolean> => {
   // readyState 降低只表示缓冲不足，不能因此重建音源并丢失刚设置的跳转位置。
   if (!sound || sound.error || audioService.getCurrentTrack()?.id !== song.id) {
     return playTrack(song, true, {
-      startTime: readPlaybackProgress(song.id),
+      startTime: readPlaybackProgress(song.id, songDurationSeconds(song)),
       recordHistory: false
     });
   }
@@ -556,7 +563,10 @@ export const initializePlayState = async (): Promise<void> => {
 
       // 恢复上次保存的播放进度（仅UI显示）
       try {
-        const savedProgress = readPlaybackProgress(savedSong.id);
+        const savedProgress = readPlaybackProgress(
+          savedSong.id,
+          songDurationSeconds(savedSong)
+        );
         if (savedProgress > 0) {
           const { nowTime, allTime } = await import('@/hooks/MusicHook');
           if (gen !== getCurrentGeneration()) return;
@@ -581,7 +591,10 @@ export const initializePlayState = async (): Promise<void> => {
           playMusicUrl: isLocalMusic ? playerCore.playMusic.playMusicUrl : undefined
         },
         true,
-        { startTime: readPlaybackProgress(savedSong.id), recordHistory: false }
+        {
+          startTime: readPlaybackProgress(savedSong.id, songDurationSeconds(savedSong)),
+          recordHistory: false
+        }
       );
     }
   } catch (error) {

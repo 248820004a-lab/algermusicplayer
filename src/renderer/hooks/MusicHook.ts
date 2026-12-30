@@ -9,7 +9,7 @@ import type { Artist, ILyricText, SongResult } from '@/types/music';
 import { isElectron } from '@/utils';
 import { getTextColors } from '@/utils/linearColor';
 import { findCurrentLyricIndex, parsePlayerLyrics } from '@/utils/lyricUtils';
-import { savePlaybackProgress } from '@/utils/playerUtils';
+import { clearPlaybackProgress, savePlaybackProgress } from '@/utils/playerUtils';
 import { isEditableTarget } from '@/utils/shortcutKeyboard';
 
 export type MusicHookPlayer = {
@@ -440,6 +440,10 @@ const setupAudioListeners = () => {
   audioService.on('end', async (track: SongResult) => {
     console.log('音频播放结束事件触发');
     clearInterval();
+    // 自然播完的歌曲清掉末尾进度，下次点击从头开始
+    if (track?.id === getPlayerStore().playMusic.id) {
+      clearPlaybackProgress(track.id);
+    }
 
     const gen = playbackRequestManager.getGeneration();
     if (track?.id !== getPlayerStore().playMusic.id || !getPlayerStore().userPlayIntent) return;
