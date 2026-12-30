@@ -34,6 +34,13 @@ class AudioService {
   private pendingLoadCleanup: (() => void) | null = null;
   private pendingLoadSeekTime: number | undefined;
 
+  // 部分国产手机自带浏览器（如 OPPO/一加「HeyTap 浏览器」的网页视频模块）会记住页面的
+  // “历史进度”，并在页面内媒体开始播放时自动 seek 到该位置（提示“已为你切换到历史进度”）。
+  // 本项目是单页应用、所有歌曲共用同一个 <audio>，切到一首新歌时会被误判为“继续上次播放”，
+  // 导致新歌直接从旧进度开始（跳过开头）。加载开始时记录预期起点，短时间窗内若发现被
+  // 浏览器跳到别处（且不是用户主动 seek），立即拉回预期起点。
+  private resumeGuard: { target: number; until: number; snaps: number } | null = null;
+
   private readonly frequencies = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
   private defaultEQSettings: { [key: string]: number } = {
@@ -114,11 +121,13 @@ class AudioService {
     });
 
     this.audio.addEventListener('seeked', () => {
+      this.undoBrowserResumeSeek();
       this.updateMediaSessionPositionState();
       this.emit('seek');
     });
 
     this.audio.addEventListener('timeupdate', () => {
+      this.undoBrowserResumeSeek();
       // Consumers can listen to this if needed; mainly for MediaSession sync
     });
 
@@ -465,6 +474,8 @@ class AudioService {
 
     this.pendingLoadCleanup?.();
     this.pendingLoadSeekTime = seekTime;
+    // 全新加载：清掉上一首残留的防浏览器续播守卫
+    this.resumeGuard = null;
     this.forceResetOperationLock();
     this.setOperationLock();
 
@@ -514,6 +525,11 @@ class AudioService {
           if (this.pendingLoadSeekTime !== undefined) {
             this.seek(this.pendingLoadSeekTime);
           }
+          // 记录本次加载的预期起点并开启短时守卫（放在内部 seek 之后，避免被 seek() 当作
+          // 用户主动拖动而解除）。之后浏览器若自动跳到“历史进度”，会被守卫拉回该起点。
+          this.armResumeGuard(
+            this.pendingLoadSeekTime !== undefined ? this.pendingLoadSeekTime : 0
+          );
 
           if (isPlay && this.context?.state === 'suspended') {
             await this.context.resume();
@@ -653,6 +669,7 @@ class AudioService {
 
   public pause() {
     this.pendingLoadCleanup?.();    this.forceResetOperationLock();
+    this.resumeGuard = null;
     this._isLoading = false;
     try {
       this.audio.pause();
@@ -663,6 +680,7 @@ class AudioService {
 
   public stop() {
     this.forceResetOperationLock();
+    this.resumeGuard = null;
     // 移除尚未结算的加载监听器，避免 stop 后旧的 canplay/error 仍触发过期回调
     if (this.pendingLoadCleanup) {
       this.pendingLoadCleanup();
@@ -687,6 +705,8 @@ class AudioService {
 
   public seek(time: number) {
     if (!Number.isFinite(time) || !this.audio.src) return;
+    // 用户主动拖动 / 歌词点击 / 系统媒体控件 seek：以用户选择为准，解除防续播守卫
+    this.resumeGuard = null;
     this.forceResetOperationLock();
     try {
       const duration = this.audio.duration;
@@ -701,6 +721,42 @@ class AudioService {
       this.updateMediaSessionPositionState();
     } catch (error) {
       console.error('Seek操作失败:', error);
+    }
+  }
+
+  /** 开启防浏览器“自动续播到历史进度”守卫（起始几秒内有效） */
+  private armResumeGuard(target: number): void {
+    const safeTarget = Number.isFinite(target) && target >= 0 ? target : 0;
+    this.resumeGuard = {
+      target: safeTarget,
+      until: performance.now() + 5000,
+      snaps: 0
+    };
+  }
+
+  /**
+   * 浏览器（OPPO/一加 HeyTap 浏览器等）可能在媒体起播时把它自动 seek 到页面“历史进度”。
+   * 守卫窗口内发现 currentTime 偏离预期起点（且不是我们/用户发起的 seek）就拉回。
+   */
+  private undoBrowserResumeSeek(): void {
+    const guard = this.resumeGuard;
+    if (!guard) return;
+    if (performance.now() > guard.until) {
+      this.resumeGuard = null;
+      return;
+    }
+    const current = this.audio.currentTime;
+    if (!Number.isFinite(current)) return;
+    if (Math.abs(current - guard.target) > 1.2 && guard.snaps < 30) {
+      guard.snaps++;
+      console.warn(
+        `[audioService] 检测到浏览器把进度跳到 ${current.toFixed(2)}s（预期 ${guard.target}s），已拉回`
+      );
+      try {
+        this.audio.currentTime = guard.target;
+      } catch {
+        /* ignore */
+      }
     }
   }
 
