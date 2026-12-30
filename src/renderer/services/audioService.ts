@@ -39,7 +39,12 @@ class AudioService {
   // 本项目是单页应用、所有歌曲共用同一个 <audio>，切到一首新歌时会被误判为“继续上次播放”，
   // 导致新歌直接从旧进度开始（跳过开头）。加载开始时记录预期起点，短时间窗内若发现被
   // 浏览器跳到别处（且不是用户主动 seek），立即拉回预期起点。
-  private resumeGuard: { target: number; until: number; snaps: number } | null = null;
+  private resumeGuard: {
+    target: number;
+    until: number;
+    snaps: number;
+    lastTime: number;
+  } | null = null;
 
   private readonly frequencies = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
@@ -121,13 +126,13 @@ class AudioService {
     });
 
     this.audio.addEventListener('seeked', () => {
-      this.undoBrowserResumeSeek();
+      this.undoBrowserResumeSeek(true);
       this.updateMediaSessionPositionState();
       this.emit('seek');
     });
 
     this.audio.addEventListener('timeupdate', () => {
-      this.undoBrowserResumeSeek();
+      this.undoBrowserResumeSeek(false);
       // Consumers can listen to this if needed; mainly for MediaSession sync
     });
 
@@ -730,15 +735,17 @@ class AudioService {
     this.resumeGuard = {
       target: safeTarget,
       until: performance.now() + 5000,
-      snaps: 0
+      snaps: 0,
+      lastTime: safeTarget
     };
   }
 
   /**
    * 浏览器（OPPO/一加 HeyTap 浏览器等）可能在媒体起播时把它自动 seek 到页面“历史进度”。
-   * 守卫窗口内发现 currentTime 偏离预期起点（且不是我们/用户发起的 seek）就拉回。
+   * 只识别「突然跳变」（seeked 事件或单步增量 >1.5s），绝不能把正常播放推进误判为跳转；
+   * 若已正常播放越过起点，说明浏览器没有续播，立即解除守卫。
    */
-  private undoBrowserResumeSeek(): void {
+  private undoBrowserResumeSeek(isSeekedEvent: boolean): void {
     const guard = this.resumeGuard;
     if (!guard) return;
     if (performance.now() > guard.until) {
@@ -747,7 +754,9 @@ class AudioService {
     }
     const current = this.audio.currentTime;
     if (!Number.isFinite(current)) return;
-    if (Math.abs(current - guard.target) > 1.2 && guard.snaps < 30) {
+
+    const abruptJump = isSeekedEvent || current - guard.lastTime > 1.5;
+    if (Math.abs(current - guard.target) > 1.2 && abruptJump && guard.snaps < 8) {
       guard.snaps++;
       console.warn(
         `[audioService] 检测到浏览器把进度跳到 ${current.toFixed(2)}s（预期 ${guard.target}s），已拉回`
@@ -757,6 +766,14 @@ class AudioService {
       } catch {
         /* ignore */
       }
+      guard.lastTime = guard.target;
+      return;
+    }
+
+    guard.lastTime = current;
+    // 正常播放已越过起点且没有跳变，浏览器未续播，解除守卫避免影响后续播放
+    if (!isSeekedEvent && current > guard.target + 1.5) {
+      this.resumeGuard = null;
     }
   }
 
