@@ -35,14 +35,13 @@ export function readPlaybackProgress(
     return 0;
   }
   const progress = saved.progress!;
-  // 已播到结尾（或只剩最后约 2 秒）视为播放完毕：再次点击应从 0 秒重播，
-  // 而不是读出一个等于总时长的旧进度导致刚起播就秒结束/跳下一首。
-  if (
-    Number.isFinite(durationSeconds) &&
-    durationSeconds! > 10 &&
-    progress >= durationSeconds! - 2
-  ) {
-    return 0;
+  // 已播到结尾（或只剩最后约 10 秒 / 5%）视为播放完毕：再次点击应从 0 秒重播，
+  // 而不是读出接近总时长的旧进度导致刚起播就秒结束/跳下一首，或被浏览器「历史进度」接走。
+  if (Number.isFinite(durationSeconds) && durationSeconds! > 10) {
+    const tail = Math.min(Math.max(10, durationSeconds! * 0.05), durationSeconds! * 0.2);
+    if (progress >= durationSeconds! - tail) {
+      return 0;
+    }
   }
   return progress;
 }

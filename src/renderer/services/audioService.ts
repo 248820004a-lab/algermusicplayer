@@ -9,6 +9,24 @@ import { getImgUrl, isElectron, normalizeMediaUrl } from '@/utils';
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
 
+/**
+ * 规避部分手机自带浏览器的「网页视频历史进度」自动续播：
+ * OPPO/一加 HeyTap 浏览器等会把网页媒体进度按页面 URL 记入 WebVideoHistoryController，
+ * 同一页面再次起播（切歌、暂停后继续）时自动 seek 到旧进度并弹出
+ * “已为你切换到历史进度”。这里在每次真正起播前用 replaceState 换一个带时间戳的
+ * 页面 URL，让浏览器认为是一张新页面，不再命中旧的历史进度记录。
+ * 只改 hash 之前的 search，不触发路由跳转，也不增加历史栈条目。
+ */
+const bustBrowserMediaHistoryUrl = (): void => {
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.set('_m', `${Date.now()}${Math.random().toString(36).slice(2, 6)}`);
+    window.history.replaceState(window.history.state, '', u.toString());
+  } catch {
+    /* ignore */
+  }
+};
+
 class AudioService {
   private audio: HTMLAudioElement;
   private currentTrack: SongResult | null = null;
@@ -472,6 +490,9 @@ class AudioService {
     if (!url || !track) {
       return Promise.reject(new Error('缺少必要参数: url和track'));
     }
+
+    // 每次起播前刷新页面 URL，避免手机浏览器把新播放当成旧的“历史进度续播”
+    bustBrowserMediaHistoryUrl();
 
     const currentSrc = this.audio.src;
     const isSameUrl =

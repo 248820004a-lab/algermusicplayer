@@ -32,23 +32,11 @@ const { message } = createDiscreteApi(['message']);
 
 let reparseGeneration = 0;
 
-/**
- * 规避部分手机自带浏览器的「网页视频历史进度」自动续播：
- * OPPO/一加 HeyTap 浏览器等会把网页媒体的播放进度按页面 URL（及媒体 URL）记入
- * WebVideoHistoryController，并在同一页面播放新媒体时自动 seek 到旧进度
- * （提示“已为你切换到历史进度”）。本项目是 SPA、切歌不换页，因此每首新歌都会被
- * 误判为“续播上一首”。在切歌时用 replaceState 给页面 URL 换个只含时间戳的参数，
- * 让浏览器认为这是一张新页面，从而不会命中旧的历史进度记录。
- * replaceState 只改 hash 之前的 search，不触发路由跳转，也不产生额外历史栈条目。
- */
-const bustBrowserMediaHistoryUrl = (): void => {
-  try {
-    const u = new URL(window.location.href);
-    u.searchParams.set('_m', `${Date.now()}${Math.random().toString(36).slice(2, 6)}`);
-    window.history.replaceState(window.history.state, '', u.toString());
-  } catch {
-    /* ignore */
-  }
+/** 判断是否已接近歌曲末尾（只剩约 10 秒或 5%），此时再次点击应从头播放 */
+const isNearSongEnd = (progress: number, duration: number): boolean => {
+  if (!Number.isFinite(progress) || !Number.isFinite(duration) || duration <= 10) return false;
+  const tail = Math.min(Math.max(10, duration * 0.05), duration * 0.2);
+  return progress >= duration - tail;
 };
 
 /**
@@ -183,7 +171,6 @@ export const playTrack = async (
   options: PlaybackOptions = {}
 ): Promise<boolean> => {
   if (!music?.id) return false;
-  bustBrowserMediaHistoryUrl();
   const requestId = playbackRequestManager.createRequest(music);
   const gen = getCurrentGeneration();
   const playerCore = await getPlayerCoreStore();
@@ -311,6 +298,12 @@ export const resumeCurrentSong = async (): Promise<boolean> => {
     });
   }
 
+  // 已播到末尾/接近末尾的歌曲，再次点击从头播放，而不是停在末尾或交给浏览器「历史进度」续播
+  const duration = Number.isFinite(sound.duration) ? sound.duration : songDurationSeconds(song);
+  if (sound.ended || isNearSongEnd(sound.currentTime, duration)) {
+    return playTrack(song, true);
+  }
+
   const requestId = playbackRequestManager.createRequest(song);
   const gen = getCurrentGeneration();
   core.userPlayIntent = true;
@@ -318,7 +311,7 @@ export const resumeCurrentSong = async (): Promise<boolean> => {
   try {
     audioService.setVolume(core.isMuted ? 0 : core.volume);
     audioService.setPlaybackRate(core.playbackRate);
-    await loadAndPlayAudio(song, true, sound.ended ? 0 : sound.currentTime);
+    await loadAndPlayAudio(song, true, sound.currentTime);
     if (gen !== getCurrentGeneration()) return false;
     core.setIsPlay(true);
     core.playMusic.playLoading = false;
