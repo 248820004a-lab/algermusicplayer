@@ -54,18 +54,39 @@ export const getMusicUrl = async (id: number, isDownloaded: boolean = false) => 
     console.error('error', error);
   }
 
-  return await request.get('/song/url/v1', {
-    params: {
-      id,
-      level: settingStore.setData.musicQuality || 'higher',
-      encodeType: settingStore.setData.musicQuality == 'lossless' ? 'aac' : 'flac',
-      // 网易云内置 API 默认走 eapi + PC 指纹，播放地址 v1 接口会返回
-      // -460「网络环境存在风险」；显式改走 weapi 才能拿到可播放直链。
-      crypto: 'weapi',
-      // 告诉服务端前端支持 fuller（完整版）标记：网易云只有剪辑版时会优先给同歌手的完整版
-      fuller: 1
+  const fetchSongUrl = () =>
+    request.get('/song/url/v1', {
+      params: {
+        id,
+        level: settingStore.setData.musicQuality || 'higher',
+        encodeType: settingStore.setData.musicQuality == 'lossless' ? 'aac' : 'flac',
+        // 网易云内置 API 默认走 eapi + PC 指纹，播放地址 v1 接口会返回
+        // -460「网络环境存在风险」；显式改走 weapi 才能拿到可播放直链。
+        crypto: 'weapi',
+        // 告诉服务端前端支持 fuller（完整版）标记：网易云只有剪辑版时会优先给同歌手的完整版
+        fuller: 1
+      }
+    });
+
+  // 服务端解灰偶尔会超过等待上限：第一次返回空地址时，后台其实仍在继续匹配并会写入缓存。
+  // 这里对「无 url / 请求失败」自动重试两次（间隔 1.2s），避免偶发超时直接变成"播放失败"。
+  let lastRes: any = null;
+  let lastErr: any = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetchSongUrl();
+      const detail = res?.data?.data?.[0];
+      if (detail?.url) return res;
+      lastRes = res;
+    } catch (error) {
+      lastErr = error;
     }
-  });
+    if (attempt < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    }
+  }
+  if (lastRes) return lastRes;
+  throw lastErr;
 };
 
 // 获取歌曲详情
