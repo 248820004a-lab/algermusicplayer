@@ -27,6 +27,8 @@ const CACHE_CONFIG = {
   MUSIC_URL_CACHE_TIME: 30 * 60 * 1000,
   FAILED_CACHE_TIME: 60 * 1000
 };
+// 缓存版本：解析策略调整后递增，自动丢弃旧版本留下的错误直链（如 B 站误配的翻唱版）
+const MUSIC_URL_CACHE_VERSION = 2;
 
 const failedCacheMap = new Map<string, number>();
 
@@ -36,6 +38,7 @@ export const MusicResolveCache = {
       const cached = await getData('music_url_cache', songId);
       if (
         cached?.createTime &&
+        cached?.v === MUSIC_URL_CACHE_VERSION &&
         Date.now() - cached.createTime < CACHE_CONFIG.MUSIC_URL_CACHE_TIME
       ) {
         const cachedKeys: string[] = cached.sourceKeys || [];
@@ -65,7 +68,8 @@ export const MusicResolveCache = {
         id: songId,
         entry: cloneDeep(entry),
         sourceKeys: cloneDeep(sourceKeys || []),
-        createTime: Date.now()
+        createTime: Date.now(),
+        v: MUSIC_URL_CACHE_VERSION
       });
     } catch (error) {
       console.error('缓存解析结果失败:', error);
