@@ -143,6 +143,7 @@ export default {
     songs: '곡',
     playNow: '지금 재생',
     intelligenceMode: '하트 모드',
+    shuffle: '셔플',
     intelligenceModeOn: '재생 중',
     intelligenceModeDesc: '스마트 추천 시작',
     intelligenceModeActiveDesc: '취향에 맞는 스마트 추천',
@@ -176,6 +177,24 @@ export default {
       toplist: '순위'
     }
   },
+  shuffle: {
+    title: '노래 셔플',
+    subtitle: '랜덤으로 한 곡 골라 계속 재생합니다',
+    favoriteTitle: '좋아요 셔플',
+    favoriteDesc: '좋아요한 곡에서 무작위로 선곡, 한 바퀴 동안 중복 없이 자동으로 이어집니다',
+    favoriteCount: '좋아요 {count}곡',
+    randomTitle: '완전 랜덤',
+    randomDesc: '전체 곡에서 무작위로 선곡, 뭘 들을지 모르겠으면 맡겨보세요',
+    active: '셔플 중',
+    stop: '셔플 중지',
+    currentFavorite: '좋아요 셔플 중',
+    currentRandom: '랜덤 셔플 중',
+    noFavorites: '좋아요한 곡이 없습니다. 먼저 몇 곡 추가해 주세요',
+    randomEmpty: '곡을 가져오지 못했습니다. 잠시 후 다시 시도해 주세요',
+    startedFavorite: '좋아요 셔플을 시작했습니다',
+    startedRandom: '완전 랜덤 셔플을 시작했습니다',
+    stopped: '셔플을 중지했습니다'
+  },
   searchBar: {
     login: '로그인',
     toLogin: '로그인하기',
@@ -195,7 +214,8 @@ export default {
     tabCharts: '차트',
     cancelSearch: '취소',
     intelligenceMode: '심쿵 모드',
-    exitIntelligence: '심쿵 모드 종료'
+    exitIntelligence: '심쿵 모드 종료',
+    shuffle: '노래 셔플'
   },
   titleBar: {
     closeTitle: '닫기 방법을 선택해주세요',

@@ -17,6 +17,7 @@ import { performShuffle, preloadCoverImage } from '@/utils/playerUtils';
 import { useIntelligenceModeStore } from './intelligenceMode';
 import { usePlayerCoreStore } from './playerCore';
 import { useSettingsStore } from './settings';
+import { useShuffleModeStore } from './shuffleMode';
 import { useSleepTimerStore } from './sleepTimer';
 
 // 延迟初始化 message，避免 chunk 循环依赖导致 TDZ 错误
@@ -229,12 +230,21 @@ export const usePlaylistStore = defineStore(
       fromIntelligenceMode: boolean = false,
       // preserveOrder=true 表示"就地编辑当前队列"（下一首播放/移除单曲），
       // 此时即使处于随机模式也不应重新洗牌，保持调用方给定的顺序。
-      preserveOrder: boolean = false
+      preserveOrder: boolean = false,
+      // fromShuffle=true 表示由刷歌模式内部更新队列，不退出刷歌模式
+      fromShuffle: boolean = false
     ) => {
       navigationGeneration++;
       cancelRetryTimer();
       if (preloadDebounceTimer) clearTimeout(preloadDebounceTimer);
       preloadDebounceTimer = null;
+      // 用户通过其它入口换了播放队列，自动退出刷歌模式
+      if (!fromShuffle) {
+        const shuffleStore = useShuffleModeStore();
+        if (shuffleStore.isShufflePlaying || shuffleStore.shuffleKind) {
+          shuffleStore.stopShuffle(false);
+        }
+      }
       // 如果不是从心动模式调用，清除心动模式状态并切换播放模式
       if (!fromIntelligenceMode) {
         const intelligenceStore = useIntelligenceModeStore();
@@ -515,6 +525,17 @@ export const usePlaylistStore = defineStore(
       }
     };
 
+    /**
+     * 刷歌模式：按给定顺序装载一批随机歌曲并从第一首开始播放
+     */
+    const startShuffleList = async (songs: SongResult[]): Promise<boolean> => {
+      if (!songs.length) return false;
+      setPlayList(songs, false, false, true, true);
+      playListIndex.value = 0;
+      consecutiveFailCount.value = 0;
+      return await playAtIndex(0, true, true);
+    };
+
     const playAtIndex = async (
       index: number,
       shouldPlay: boolean = true,
@@ -603,6 +624,19 @@ export const usePlaylistStore = defineStore(
           consecutiveFailCount.value = 0;
           playerCore.handlePause();
           return false;
+        }
+
+        // 刷歌模式：按队列顺序播，到队尾时拉取新一批随机歌曲续播
+        const shuffleStore = useShuffleModeStore();
+        if (shuffleStore.isShufflePlaying) {
+          const atShuffleEnd = playListIndex.value >= playList.value.length - 1;
+          if (atShuffleEnd) {
+            const refilled = await shuffleStore.nextBatch();
+            if (refilled) return true;
+            // 拉不到新歌时退回循环播放当前队列
+            return await playAtIndex(0);
+          }
+          return await playAtIndex(playListIndex.value + 1);
         }
 
         // Sequential mode: at the last song
@@ -737,6 +771,7 @@ export const usePlaylistStore = defineStore(
 
       // Actions
       setPlayList,
+      startShuffleList,
       prepareSongPlayback,
       addToNextPlay,
       removeFromPlayList,

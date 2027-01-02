@@ -137,6 +137,7 @@ export default {
     songs: '首',
     playNow: '立即播放',
     intelligenceMode: '心动模式',
+    shuffle: '刷歌',
     intelligenceModeOn: '心动中',
     intelligenceModeDesc: '开启智能推荐播放',
     intelligenceModeActiveDesc: '根据你的喜好智能推荐',
@@ -170,6 +171,24 @@ export default {
       toplist: '排行榜'
     }
   },
+  shuffle: {
+    title: '刷歌',
+    subtitle: '随机挑一首接着放，播完自动换下一首',
+    favoriteTitle: '收藏刷歌',
+    favoriteDesc: '从你收藏的歌曲里随机抽歌，一轮内不重复，播完自动续下一批',
+    favoriteCount: '当前收藏 {count} 首',
+    randomTitle: '随机刷歌',
+    randomDesc: '从全曲库里随机抽取，不知道听什么就交给它',
+    active: '刷歌中',
+    stop: '停止刷歌',
+    currentFavorite: '正在收藏刷歌',
+    currentRandom: '正在随机刷歌',
+    noFavorites: '收藏列表为空，先去收藏几首歌吧',
+    randomEmpty: '暂时没抽到歌曲，请稍后再试',
+    startedFavorite: '已开启收藏刷歌',
+    startedRandom: '已开启随机刷歌',
+    stopped: '已停止刷歌'
+  },
   searchBar: {
     login: '登录',
     toLogin: '去登录',
@@ -189,7 +208,8 @@ export default {
     tabCharts: '排行榜',
     cancelSearch: '取消',
     intelligenceMode: '心动模式',
-    exitIntelligence: '退出心动模式'
+    exitIntelligence: '退出心动模式',
+    shuffle: '刷歌'
   },
   titleBar: {
     closeTitle: '请选择关闭方式',

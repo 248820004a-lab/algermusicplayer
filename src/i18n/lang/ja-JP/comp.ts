@@ -144,6 +144,7 @@ export default {
     songs: '曲',
     playNow: '今すぐ再生',
     intelligenceMode: 'インテリジェンスモード',
+    shuffle: 'シャッフル',
     intelligenceModeOn: '再生中',
     intelligenceModeDesc: 'スマート推薦を開始',
     intelligenceModeActiveDesc: 'あなたの好みに基づくスマート推薦',
@@ -177,6 +178,24 @@ export default {
       toplist: 'ランキング'
     }
   },
+  shuffle: {
+    title: 'シャッフル再生',
+    subtitle: 'ランダムに1曲選んで続けて再生します',
+    favoriteTitle: 'お気に入りから',
+    favoriteDesc: 'お気に入りの曲からランダムに選曲。1周するまで重複なし、終わったら自動で次へ',
+    favoriteCount: 'お気に入り {count} 曲',
+    randomTitle: '完全ランダム',
+    randomDesc: '全楽曲から完全ランダムに選曲。何を聴くか迷ったらこれ',
+    active: '再生中',
+    stop: '停止',
+    currentFavorite: 'お気に入りシャッフル中',
+    currentRandom: 'ランダム再生中',
+    noFavorites: 'お気に入りが空です。まず曲を追加してください',
+    randomEmpty: '曲を取得できませんでした。後でお試しください',
+    startedFavorite: 'お気に入りシャッフルを開始しました',
+    startedRandom: '完全ランダム再生を開始しました',
+    stopped: 'シャッフル再生を停止しました'
+  },
   searchBar: {
     login: 'ログイン',
     toLogin: 'ログインへ',
@@ -196,7 +215,8 @@ export default {
     tabCharts: 'チャート',
     cancelSearch: 'キャンセル',
     intelligenceMode: '心動モード',
-    exitIntelligence: '心動モードを終了'
+    exitIntelligence: '心動モードを終了',
+    shuffle: 'シャッフル再生'
   },
   titleBar: {
     closeTitle: '閉じる方法を選択してください',

@@ -17,6 +17,13 @@
 
     <!-- 右侧区域 -->
     <div class="header-right">
+      <div
+        class="header-btn"
+        :class="{ 'shuffle-on': shuffleStore.isShufflePlaying }"
+        @click="shuffleStore.openPicker()"
+      >
+        <i class="ri-shuffle-line"></i>
+      </div>
       <div class="header-btn" @click="openSearch">
         <i class="ri-search-line"></i>
       </div>
@@ -35,11 +42,13 @@ import { computed, inject } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
+import { useShuffleModeStore } from '@/store/modules/shuffleMode';
 import { hardRefresh } from '@/utils/hardRefresh';
 
 const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
+const shuffleStore = useShuffleModeStore();
 
 // 注入是否有安全区域
 const hasSafeArea = inject('hasSafeArea', false);
@@ -119,5 +128,9 @@ const onRefresh = () => {
   @apply text-xl text-gray-600 dark:text-gray-300;
   @apply active:bg-gray-100 dark:active:bg-gray-800;
   @apply transition-colors duration-150;
+
+  &.shuffle-on {
+    @apply text-primary;
+  }
 }
 </style>

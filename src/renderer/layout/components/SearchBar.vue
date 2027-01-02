@@ -105,6 +105,20 @@
       </n-badge>
     </button>
 
+    <!-- 刷歌按钮 -->
+    <n-tooltip trigger="hover">
+      <template #trigger>
+        <button
+          class="action-btn"
+          :class="{ 'shuffle-active': isShuffleMode }"
+          @click="shuffleModeStore.openPicker()"
+        >
+          <i class="ri-shuffle-line" />
+        </button>
+      </template>
+      {{ t('comp.searchBar.shuffle') }}
+    </n-tooltip>
+
     <!-- 心动模式按钮 -->
     <n-tooltip v-if="showIntelligenceBtn" trigger="hover">
       <template #trigger>
@@ -237,6 +251,7 @@ import { useIntelligenceModeStore } from '@/store/modules/intelligenceMode';
 import { useNavTitleStore } from '@/store/modules/navTitle';
 import { useSearchStore } from '@/store/modules/search';
 import { useSettingsStore } from '@/store/modules/settings';
+import { useShuffleModeStore } from '@/store/modules/shuffleMode';
 import { useUserStore } from '@/store/modules/user';
 import { getImgUrl, isElectron } from '@/utils';
 import { hardRefresh } from '@/utils/hardRefresh';
@@ -254,6 +269,8 @@ const userSetOptions = ref(USER_SET_OPTIONS);
 const { t, locale } = useI18n();
 
 const intelligenceModeStore = useIntelligenceModeStore();
+const shuffleModeStore = useShuffleModeStore();
+const isShuffleMode = computed(() => shuffleModeStore.isShufflePlaying);
 const downloadStore = useDownloadStore();
 const downloadingCount = computed(() => downloadStore.downloadingCount);
 const navigateToDownloads = () => {
@@ -748,6 +765,16 @@ onMounted(() => {
   color: #ec4899;
   border-color: #831843;
   background: rgba(236, 72, 153, 0.1);
+}
+.action-btn.shuffle-active {
+  color: #6366f1;
+  border-color: #c7d2fe;
+  background: #eef2ff;
+}
+.dark .action-btn.shuffle-active {
+  color: #818cf8;
+  border-color: #3730a3;
+  background: rgba(99, 102, 241, 0.12);
 }
 
 /* ── User button ─────────────────────────────────────── */

@@ -279,6 +279,7 @@ import {
   useIntelligenceModeStore,
   usePlayerCoreStore,
   useRecommendStore,
+  useShuffleModeStore,
   useUserStore
 } from '@/store';
 import { getImgUrl } from '@/utils';
@@ -288,6 +289,7 @@ const { t } = useI18n();
 const router = useRouter();
 const recommendStore = useRecommendStore();
 const intelligenceModeStore = useIntelligenceModeStore();
+const shuffleModeStore = useShuffleModeStore();
 const userStore = useUserStore();
 const playerCoreStore = usePlayerCoreStore();
 
@@ -320,6 +322,7 @@ const fmCurrentArtist = computed(() => {
 });
 
 const isIntelligenceMode = computed(() => intelligenceModeStore.isIntelligenceMode);
+const isShuffleMode = computed(() => shuffleModeStore.isShufflePlaying);
 const isFmPlaying = computed(
   () =>
     !!fmCurrentSong.value &&
@@ -477,6 +480,14 @@ const handleFmTrash = async () => {
 
 const quickNavItems = computed(() => {
   const items = [
+    {
+      key: 'shuffle',
+      label: t('comp.homeHero.shuffle'),
+      icon: 'ri-shuffle-line',
+      active: isShuffleMode.value,
+      action: () => shuffleModeStore.openPicker(),
+      show: true
+    },
     {
       key: 'intelligence',
       label: t('comp.homeHero.intelligenceMode'),

@@ -137,6 +137,7 @@ export default {
     songs: '首',
     playNow: '立即播放',
     intelligenceMode: '心動模式',
+    shuffle: '刷歌',
     intelligenceModeOn: '心動中',
     intelligenceModeDesc: '開啟智慧推薦播放',
     intelligenceModeActiveDesc: '根據你的喜好智慧推薦',
@@ -170,6 +171,24 @@ export default {
       toplist: '排行榜'
     }
   },
+  shuffle: {
+    title: '刷歌',
+    subtitle: '隨機挑一首接著放，播完自動換下一首',
+    favoriteTitle: '收藏刷歌',
+    favoriteDesc: '從你收藏的歌曲裡隨機抽歌，一輪內不重複，播完自動續下一批',
+    favoriteCount: '目前收藏 {count} 首',
+    randomTitle: '隨機刷歌',
+    randomDesc: '從全曲庫裡隨機抽取，不知道聽什麼就交給它',
+    active: '刷歌中',
+    stop: '停止刷歌',
+    currentFavorite: '正在收藏刷歌',
+    currentRandom: '正在隨機刷歌',
+    noFavorites: '收藏列表為空，先去收藏幾首歌吧',
+    randomEmpty: '暫時沒抽到歌曲，請稍後再試',
+    startedFavorite: '已開啟收藏刷歌',
+    startedRandom: '已開啟隨機刷歌',
+    stopped: '已停止刷歌'
+  },
   searchBar: {
     login: '登入',
     toLogin: '去登入',
@@ -189,7 +208,8 @@ export default {
     tabCharts: '排行榜',
     cancelSearch: '取消',
     intelligenceMode: '心動模式',
-    exitIntelligence: '退出心動模式'
+    exitIntelligence: '退出心動模式',
+    shuffle: '刷歌'
   },
   titleBar: {
     closeTitle: '請選擇關閉方式',

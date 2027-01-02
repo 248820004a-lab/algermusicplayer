@@ -6,6 +6,7 @@
           <router-view></router-view>
           <disclaimer-modal></disclaimer-modal>
           <comment-modal></comment-modal>
+          <shuffle-mode-modal></shuffle-mode-modal>
         </n-message-provider>
       </n-dialog-provider>
     </n-config-provider>
@@ -21,6 +22,7 @@ import { useRouter } from 'vue-router';
 
 import CommentModal from '@/components/common/CommentModal.vue';
 import DisclaimerModal from '@/components/common/DisclaimerModal.vue';
+import ShuffleModeModal from '@/components/common/ShuffleModeModal.vue';
 import { useNativeMenu } from '@/hooks/useNativeMenu';
 import { usePlayerStore } from '@/store/modules/player';
 import { usePlayerCoreStore } from '@/store/modules/playerCore';

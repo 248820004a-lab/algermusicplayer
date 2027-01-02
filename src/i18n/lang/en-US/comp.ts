@@ -144,6 +144,7 @@ export default {
     songs: 'Songs',
     playNow: 'Play Now',
     intelligenceMode: 'Intelligence Mode',
+    shuffle: 'Shuffle',
     intelligenceModeOn: 'On Air',
     intelligenceModeDesc: 'Start smart recommendation',
     intelligenceModeActiveDesc: 'Smart recommendations based on your taste',
@@ -177,6 +178,24 @@ export default {
       toplist: 'Top Charts'
     }
   },
+  shuffle: {
+    title: 'Song Shuffle',
+    subtitle: 'Pick a random song and keep it rolling',
+    favoriteTitle: 'Shuffle Favorites',
+    favoriteDesc: 'Random picks from your liked songs, no repeats within a round, refills automatically',
+    favoriteCount: '{count} liked songs',
+    randomTitle: 'Pure Random',
+    randomDesc: 'Random picks from the whole library - let it choose for you',
+    active: 'Shuffling',
+    stop: 'Stop shuffle',
+    currentFavorite: 'Shuffling favorites',
+    currentRandom: 'Shuffling randomly',
+    noFavorites: 'No liked songs yet, favorite a few first',
+    randomEmpty: 'No songs picked, please try again later',
+    startedFavorite: 'Favorite shuffle started',
+    startedRandom: 'Random shuffle started',
+    stopped: 'Shuffle stopped'
+  },
   searchBar: {
     login: 'Login',
     toLogin: 'To Login',
@@ -196,7 +215,8 @@ export default {
     tabCharts: 'Charts',
     cancelSearch: 'Cancel',
     intelligenceMode: 'Intelligence Mode',
-    exitIntelligence: 'Exit Intelligence Mode'
+    exitIntelligence: 'Exit Intelligence Mode',
+    shuffle: 'Song Shuffle'
   },
   titleBar: {
     closeTitle: 'Choose how to close',
